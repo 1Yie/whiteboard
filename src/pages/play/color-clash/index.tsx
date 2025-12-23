@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
 import {
 	AlertDialog,
@@ -28,8 +27,29 @@ import {
 	RefreshCw,
 	User,
 	Hash,
-	LogIn,
+	Asterisk,
+	Trophy,
 } from 'lucide-react';
+
+function ClashBackground() {
+	return (
+		<div className="fixed inset-0 -z-10 overflow-hidden">
+			<div className="absolute inset-0 bg-slate-50 dark:bg-[#060608]" />
+
+			<div className="absolute -top-[10%] -left-[10%] h-[50%] w-[50%] rounded-full bg-blue-500/10 blur-[120px] dark:bg-blue-600/5" />
+
+			<div className="absolute -right-[10%] -bottom-[10%] h-[50%] w-[50%] rounded-full bg-rose-500/10 blur-[120px] dark:bg-rose-600/5" />
+
+			<div
+				className="absolute inset-0 opacity-[0.05] dark:opacity-[0.1]"
+				style={{
+					backgroundImage: `radial-gradient(circle, #000 1px, transparent 1px)`,
+					backgroundSize: '32px 32px',
+				}}
+			/>
+		</div>
+	);
+}
 
 export function ColorClashRoom() {
 	const navigate = useNavigate();
@@ -54,7 +74,6 @@ export function ColorClashRoom() {
 		try {
 			const response = await colorClashApi.getRooms();
 			if (response.success && response.data) {
-				// 转换 createdAt 为 Date
 				const roomsWithDate = response.data.map((room) => ({
 					...room,
 					createdAt: room.createdAt ? new Date(room.createdAt) : null,
@@ -84,7 +103,6 @@ export function ColorClashRoom() {
 		setError(null);
 		try {
 			const response = await colorClashApi.joinRoom(room.id);
-
 			if (response.success) {
 				navigate(`/room/color-clash/${room.id}`);
 			} else {
@@ -98,13 +116,10 @@ export function ColorClashRoom() {
 		}
 	};
 
-	// 搜索 ID 直接加入
 	const handleDirectJoin = async () => {
 		if (!searchId.trim()) return;
-
 		setIsJoining(true);
 		setError(null);
-
 		try {
 			const response = await colorClashApi.joinRoom(searchId.trim());
 			if (response.success) {
@@ -122,7 +137,6 @@ export function ColorClashRoom() {
 
 	const handleJoinWithPassword = async () => {
 		if (!selectedRoom || !password.trim()) return;
-
 		setIsJoining(true);
 		setError(null);
 		try {
@@ -130,7 +144,6 @@ export function ColorClashRoom() {
 				selectedRoom.id,
 				password.trim()
 			);
-
 			if (response.success) {
 				navigate(`/room/color-clash/${selectedRoom.id}`);
 			} else {
@@ -151,43 +164,36 @@ export function ColorClashRoom() {
 		navigate('/room/color-clash/create');
 	};
 
-	const formatGameTime = (seconds: number) => {
-		const minutes = Math.floor(seconds / 60);
-		const remainingSeconds = seconds % 60;
-		return `${minutes}分${remainingSeconds}秒`;
-	};
-
-	const formatCanvasSize = (width: number, height: number) => {
-		return `${width}×${height}`;
-	};
-
-	// 辅助函数：获取状态对应的样式
 	const getStatusConfig = (status: string) => {
 		switch (status) {
 			case 'waiting':
 				return {
-					label: '等待加入',
-					className: 'bg-green-50 text-green-700 border-green-200',
+					label: '未开始',
+					className: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+					glow: 'group-hover:border-emerald-500/50',
 					icon: <Users className="mr-1 h-3 w-3" />,
 				};
 			case 'playing':
 				return {
 					label: '游戏中',
-					className: 'bg-blue-50 text-blue-700 border-blue-200',
+					className: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
+					glow: 'group-hover:border-blue-500/50',
 					icon: <Gamepad2 className="mr-1 h-3 w-3" />,
 				};
 			default:
 				return {
 					label: '已结束',
 					className: 'bg-gray-100 text-gray-600 border-gray-200',
+					glow: '',
 					icon: <Clock className="mr-1 h-3 w-3" />,
 				};
 		}
 	};
 
 	return (
-		<div className="min-h-screen bg-gray-50">
+		<div className="relative min-h-screen">
 			<SetTitle title="颜色对抗 - 游戏大厅" />
+			<ClashBackground />
 
 			{/* 密码输入弹窗 */}
 			<AlertDialog
@@ -277,45 +283,43 @@ export function ColorClashRoom() {
 				</div>
 			</header>
 
-			<main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-				{/* 标题区与搜索栏 */}
-				<div className="mb-8 flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-end sm:justify-between">
+			<main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+				{/* 标题区与胶囊搜索栏 */}
+				<div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
 					<div>
-						<h2 className="text-2xl font-bold text-gray-900">房间列表</h2>
-						<div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
-							<span>加入游戏或开启对局</span>
-							<span className="text-gray-300">|</span>
-							<span>
-								在线:{' '}
-								<span className="font-bold text-gray-900">{rooms.length}</span>
+						<h2 className="flex items-center gap-3 text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+							战场中心 <Trophy className="h-6 w-6 text-amber-500" />
+						</h2>
+						<div className="mt-2 flex items-center gap-2 text-sm font-medium text-slate-500">
+							<span>挑选领地或开启征服</span>
+							<span className="text-slate-300">|</span>
+							<span className="rounded-full border border-white/40 bg-white/50 px-2.5 py-0.5 text-xs text-slate-700 shadow-sm">
+								在线: <span className="font-black">{rooms.length}</span>
 							</span>
 						</div>
 					</div>
-					<div className="flex w-full max-w-sm items-center gap-2">
-						<div className="relative flex-1">
-							<Search className="pointer-events-none absolute top-1/2 left-3 z-5 h-4 w-4 -translate-y-1/2 text-gray-400" />
 
+					<div className="flex w-full max-w-sm items-center gap-2 rounded-2xl border border-white/60 bg-white/40 p-1.5 shadow-sm backdrop-blur-md">
+						<div className="relative flex-1">
+							<Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
 							<Input
-								placeholder="输入房间 ID 加入..."
-								className="bg-white pl-9"
+								placeholder="输入 ID 快速降临..."
+								className="border-none bg-transparent pl-9 shadow-none focus-visible:ring-0"
 								value={searchId}
 								onChange={(e) => setSearchId(e.target.value)}
 								onKeyDown={(e) => e.key === 'Enter' && handleDirectJoin()}
 							/>
 						</div>
-
 						<Button
-							variant="outline"
 							onClick={handleDirectJoin}
 							disabled={!searchId.trim() || isJoining}
-							className="shrink-0"
+							size="sm"
+							className="rounded-xl bg-slate-900 px-4 text-xs font-bold transition-all active:scale-95"
 						>
 							{isJoining ? (
-								<Loader2 className="h-4 w-4 animate-spin" />
+								<Loader2 className="h-3 w-3 animate-spin" />
 							) : (
-								<>
-									<LogIn className="mr-2 h-4 w-4" /> 加入
-								</>
+								'加入'
 							)}
 						</Button>
 					</div>
@@ -323,136 +327,113 @@ export function ColorClashRoom() {
 
 				{/* 错误提示 */}
 				{error && (
-					<Alert variant="error" className="mb-6">
-						<p className="text-sm">{error}</p>
+					<Alert
+						variant="error"
+						className="mb-6 rounded-2xl border-rose-100 bg-rose-50 text-rose-600"
+					>
+						<p className="text-sm font-bold">{error}</p>
 					</Alert>
 				)}
 
 				{/* 内容区 */}
 				{isLoading && rooms.length === 0 ? (
-					<div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50">
-						<div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-900 border-t-transparent"></div>
+					<div className="flex h-64 items-center justify-center rounded-3xl bg-white/30 backdrop-blur-md">
+						<Loader2 className="h-8 w-8 animate-spin text-slate-400" />
 					</div>
 				) : rooms.length === 0 ? (
-					// 空状态
-					<div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-white py-20 text-center">
-						<div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100">
-							<Search className="h-8 w-8 text-gray-500" />
+					<div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 bg-white/20 py-24 backdrop-blur-sm">
+						<div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white shadow-sm">
+							<Search className="h-8 w-8 text-slate-300" />
 						</div>
-						<h3 className="text-lg font-medium text-gray-900">暂无房间</h3>
-						<p className="mt-1 max-w-sm text-sm text-gray-500">
-							目前还没有房间，你可以创建第一个，或者在上方输入 ID 加入指定房间。
+						<h3 className="text-center text-xl font-bold text-slate-900">
+							空无一人的前线
+						</h3>
+						<p className="mt-2 text-center text-slate-500">
+							当前没有活动对局。您可以发起一场挑战！
 						</p>
 					</div>
 				) : (
-					// 房间网格 (原生 div 样式)
-					<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+					<div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 						{rooms.map((room) => {
 							const statusConfig = getStatusConfig(room.status);
-							const isFull = room.currentPlayers >= room.maxPlayers;
 
 							return (
 								<div
 									key={room.id}
-									className="group flex flex-col rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-gray-400 hover:shadow-sm"
+									onClick={() => handleJoinRoom(room)}
+									className={`group border-gray relative flex cursor-pointer flex-col rounded-[28px] border bg-white/60 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.02)] backdrop-blur-md transition-all duration-300 hover:-translate-y-2 hover:bg-white/80 hover:shadow-xl ${statusConfig.glow}`}
 								>
 									{/* 头部：名称与状态 */}
-									<div className="mb-4 flex items-start justify-between">
-										<div className="min-w-0 pr-2">
-											<div className="mb-1 flex items-center gap-1.5">
-												<h3
-													className="truncate font-bold text-gray-900"
-													title={room.name}
-												>
+									<div className="mb-6 flex items-start justify-between">
+										<div className="min-w-0 flex-1 pr-2">
+											<div className="mb-1.5 flex items-center gap-2">
+												<h3 className="truncate text-lg font-black tracking-tight text-slate-900">
 													{room.name}
 												</h3>
 												{room.isPrivate && (
-													<Lock className="h-3 w-3 text-amber-500" />
+													<Lock size={14} className="shrink-0 text-amber-500" />
 												)}
 											</div>
-											<div className="flex items-center gap-1 font-mono text-xs text-gray-400">
-												<Hash className="h-3 w-3" />
-												{room.id}
+											<div className="flex items-center gap-1 font-mono text-sm font-bold tracking-tighter text-slate-400 uppercase">
+												<Hash size={10} /> {room.id}
 											</div>
 										</div>
-										<Badge
-											variant="outline"
-											className={`shrink-0 border px-2 py-0.5 text-xs font-normal ${statusConfig.className}`}
+										<div
+											className={`flex items-center rounded-full border px-2.5 py-1 text-[10px] font-black tracking-wider uppercase shadow-sm transition-colors ${statusConfig.className}`}
 										>
 											{statusConfig.icon}
 											{statusConfig.label}
-										</Badge>
+										</div>
 									</div>
 
-									{/* 数据统计栏 */}
-									<div className="mb-4 grid grid-cols-3 gap-2 border-y border-gray-100 py-3">
-										<div className="flex flex-col items-center justify-center border-r border-gray-100 last:border-0">
-											<span className="mb-0.5 flex items-center gap-1 text-xs text-gray-400">
-												<Users className="h-3 w-3" />
+									{/* 数据卡片区域 */}
+									<div className="mb-6 grid grid-cols-4 gap-2 rounded-2xl border border-slate-100/50 bg-slate-50/50 p-3 dark:bg-white/5">
+										<div className="col-span-1 flex flex-col items-center">
+											<span className="text-[9px] font-bold tracking-tight text-slate-400 uppercase">
 												人数
 											</span>
-											<span className="font-mono text-sm font-bold text-gray-700">
+											<span className="text-xs font-black text-slate-700 dark:text-zinc-300">
 												{room.currentPlayers}/{room.maxPlayers}
 											</span>
 										</div>
-										<div className="flex flex-col items-center justify-center border-r border-gray-100 last:border-0">
-											<span className="mb-0.5 flex items-center gap-1 text-xs text-gray-400">
-												<Clock className="h-3 w-3" />
+
+										<div className="col-span-1 flex flex-col items-center border-x border-slate-200/50">
+											<span className="text-[9px] font-bold tracking-tight text-slate-400 uppercase">
 												时长
 											</span>
-											<span className="font-mono text-sm font-bold text-gray-700">
-												{formatGameTime(room.gameTime)}
+											<span className="text-xs font-black text-slate-700 dark:text-zinc-300">
+												{Math.floor(room.gameTime / 60)}m
 											</span>
 										</div>
-										<div className="flex flex-col items-center justify-center">
-											<span className="mb-0.5 flex items-center gap-1 text-xs text-gray-400">
-												<Gamepad2 className="h-3 w-3" />
-												画布
+
+										<div className="col-span-2 flex flex-col items-center">
+											<span className="text-[9px] font-bold tracking-tight text-slate-400 uppercase">
+												规格
 											</span>
-											<span className="font-mono text-sm font-bold text-gray-700">
-												{formatCanvasSize(room.canvasWidth, room.canvasHeight)}
+											<span className="flex items-center gap-0.5 text-xs font-black text-slate-700 dark:text-zinc-300">
+												{room.canvasWidth}
+												<span className="text-[10px] font-normal text-slate-400 opacity-70">
+													<Asterisk className="h-3 w-3" />
+												</span>
+												{room.canvasHeight}
 											</span>
 										</div>
 									</div>
 
 									{/* 底部：房主与按钮 */}
-									<div className="mt-auto flex items-center justify-between pt-1">
+									<div className="mt-auto flex items-center justify-between border-t border-slate-100/50 pt-4">
 										<div className="flex items-center gap-2 overflow-hidden">
-											<div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100">
-												<User className="h-3.5 w-3.5 text-gray-500" />
+											<div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
+												<User size={14} className="text-slate-400" />
 											</div>
-											<span className="truncate text-xs font-medium text-gray-600">
+											<span className="truncate text-xs font-bold text-slate-500">
 												{room.ownerName}
 											</span>
 										</div>
 
-										<Button
-											size="sm"
-											onClick={() => handleJoinRoom(room)}
-											disabled={
-												isJoining || (room.status === 'playing' && isFull)
-											}
-											variant={
-												room.status === 'playing' ? 'secondary' : 'default'
-											}
-											className={`h-8 px-4 text-xs font-medium ${
-												room.status === 'playing'
-													? 'bg-gray-100 text-gray-900 hover:bg-gray-200'
-													: 'bg-black text-white hover:bg-gray-800'
-											}`}
-										>
-											{isJoining ? (
-												<>
-													<Loader2 className="mr-1 h-3 w-3 animate-spin" />
-													加入中
-												</>
-											) : room.status === 'playing' ? (
-												'观战'
-											) : (
-												'加入'
-											)}
-											<ArrowRight className="ml-1 h-3 w-3" />
-										</Button>
+										<div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg transition-transform group-hover:scale-110 active:scale-95">
+											<ArrowRight size={16} />
+										</div>
 									</div>
 								</div>
 							);

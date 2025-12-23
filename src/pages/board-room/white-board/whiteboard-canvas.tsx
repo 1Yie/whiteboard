@@ -556,7 +556,9 @@ export const WhiteboardCanvas = forwardRef<
 			const ctx = canvas.getContext('2d');
 			if (!ctx) return;
 
-			const setupCanvas = () => {
+			let hasCheckedServerViewState = false;
+
+			const setupCanvas = (restoreViewState: boolean = false) => {
 				const dpr = window.devicePixelRatio || 1;
 				const rect = canvas.parentElement?.getBoundingClientRect();
 				if (rect) {
@@ -570,51 +572,65 @@ export const WhiteboardCanvas = forwardRef<
 					ctx.lineCap = 'round';
 					ctx.lineJoin = 'round';
 
-					// 恢复视图状态：优先从服务器获取，失败则使用localStorage
-					const restoreViewState = async () => {
-						let viewState = null;
+					if (restoreViewState && !hasCheckedServerViewState) {
+						hasCheckedServerViewState = true;
 
-						// 如果用户已登录，尝试从服务器获取
-						if (user) {
+						// 先同步从 localStorage 恢复视图状态并立即绘制
+						const savedViewState = localStorage.getItem(getViewStateKey());
+						if (savedViewState) {
 							try {
-								viewState = await viewStateApi.getViewState(roomId);
+								const viewState = JSON.parse(savedViewState);
+								offsetRef.current = viewState.offset;
+								scaleRef.current = viewState.scale;
+								setScale(viewState.scale);
 							} catch (error) {
-								console.warn('从服务器获取视图状态失败:', error);
+								console.warn('从localStorage恢复视图状态失败:', error);
 							}
 						}
 
-						// 如果服务器没有数据或未登录，使用localStorage
-						if (!viewState) {
-							const savedViewState = localStorage.getItem(getViewStateKey());
-							if (savedViewState) {
-								try {
-									viewState = JSON.parse(savedViewState);
-								} catch (error) {
-									console.warn('从localStorage恢复视图状态失败:', error);
-								}
-							}
-						}
-
-						// 应用视图状态
-						if (viewState) {
-							offsetRef.current = viewState.offset;
-							scaleRef.current = viewState.scale;
-							setScale(viewState.scale);
-						}
-					};
-
-					// 异步恢复视图状态
-					restoreViewState().finally(() => {
+						// 立即绘制历史记录（使用当前状态）
 						redrawHistory(ctx);
-					});
+
+						// 异步从服务器获取视图状态，只在不同时更新
+						if (user) {
+							viewStateApi
+								.getViewState(roomId)
+								.then((serverViewState) => {
+									if (serverViewState) {
+										// 检查是否与当前状态不同
+										const isSameOffset =
+											offsetRef.current.x === serverViewState.offset.x &&
+											offsetRef.current.y === serverViewState.offset.y;
+										const isSameScale =
+											scaleRef.current === serverViewState.scale;
+
+										if (!isSameOffset || !isSameScale) {
+											offsetRef.current = serverViewState.offset;
+											scaleRef.current = serverViewState.scale;
+											setScale(serverViewState.scale);
+											redrawHistory(ctx);
+										}
+									}
+								})
+								.catch((error) => {
+									console.warn('从服务器获取视图状态失败:', error);
+								});
+						}
+					} else if (!restoreViewState) {
+						// 只是窗口resize，直接重绘
+						redrawHistory(ctx);
+					}
 				}
 			};
-			setupCanvas();
+
+			// 初始化时恢复视图状态
+			setupCanvas(true);
 
 			let resizeTimeout: number;
 			const handleResize = () => {
 				clearTimeout(resizeTimeout);
-				resizeTimeout = window.setTimeout(setupCanvas, 100);
+				// 窗口resize时不需要重新恢复视图状态
+				resizeTimeout = window.setTimeout(() => setupCanvas(false), 100);
 			};
 			window.addEventListener('resize', handleResize);
 
@@ -698,16 +714,18 @@ export const WhiteboardCanvas = forwardRef<
 			window.addEventListener('mouseup', stopDrawing);
 			return () => window.removeEventListener('mouseup', stopDrawing);
 		}, [stopDrawing]);
-
-		const handleWheel = useCallback(
-			(e: React.WheelEvent<HTMLCanvasElement>) => {
+		const handleWheelNative = useCallback(
+			(e: WheelEvent) => {
+				// 阻止浏览器默认的缩放或滚动行为
 				e.preventDefault();
+
 				const rect = canvasRef.current?.getBoundingClientRect();
 				if (!rect) return;
 
 				const mouseX = e.clientX - rect.left;
 				const mouseY = e.clientY - rect.top;
 
+				// 根据 deltaY 判断放大还是缩小
 				const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
 				const newScale = Math.max(
 					0.1,
@@ -729,17 +747,18 @@ export const WhiteboardCanvas = forwardRef<
 
 				const ctx = canvasRef.current?.getContext('2d');
 				if (canvasRef.current && ctx) {
-					clearCanvas(ctx, canvasRef.current);
+					// 调用你定义的清除和重绘逻辑
+					const canvas = canvasRef.current;
+					ctx.save();
+					ctx.setTransform(1, 0, 0, 1, 0, 0);
+					ctx.fillStyle = CANVAS_BG_COLOR;
+					ctx.fillRect(0, 0, canvas.width, canvas.height);
+					ctx.restore();
+
 					redrawHistory(ctx);
 				}
-
-				// 不再在这里保存视图状态，在组件卸载时保存
-
-				if (customCursorRef.current) {
-					customCursorRef.current.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`;
-				}
 			},
-			[clearCanvas, redrawHistory, onScaleChange]
+			[redrawHistory, onScaleChange]
 		);
 
 		const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -851,21 +870,18 @@ export const WhiteboardCanvas = forwardRef<
 		};
 
 		useEffect(() => {
-			const handleWheel = (event: WheelEvent) => {
-				event.preventDefault();
-			};
-
 			const canvasElement = canvasRef.current;
-			if (canvasElement) {
-				canvasElement.addEventListener('wheel', handleWheel);
-			}
+			if (!canvasElement) return;
+
+			// 关键点：{ passive: false } 允许调用 preventDefault
+			canvasElement.addEventListener('wheel', handleWheelNative, {
+				passive: false,
+			});
 
 			return () => {
-				if (canvasElement) {
-					canvasElement.removeEventListener('wheel', handleWheel);
-				}
+				canvasElement.removeEventListener('wheel', handleWheelNative);
 			};
-		}, []);
+		}, [handleWheelNative]);
 
 		return (
 			<div
@@ -895,7 +911,6 @@ export const WhiteboardCanvas = forwardRef<
 						setIsHovering(false);
 					}}
 					onMouseEnter={() => setIsHovering(true)}
-					onWheel={handleWheel}
 					onContextMenu={(e) => e.preventDefault()}
 					style={{
 						cursor: isDragging

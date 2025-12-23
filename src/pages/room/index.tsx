@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/auth-context';
 
-// --- 1. 配置定义 ---
 type RoomType = 'whiteboard' | 'guess-draw' | 'color-clash';
 
 interface RoomConfig {
@@ -31,7 +30,7 @@ interface RoomConfig {
 	features: string[];
 	buttonText: string;
 	path: string;
-	shadowGlow: string; // 专属发光颜色
+	shadowGlow: string;
 }
 
 const ROOM_CONFIGS: RoomConfig[] = [
@@ -70,7 +69,6 @@ const ROOM_CONFIGS: RoomConfig[] = [
 	},
 ];
 
-// --- 2. 背景炫光装饰组件 ---
 function BackgroundDecor() {
 	return (
 		<div className="fixed inset-0 -z-10 overflow-hidden">
@@ -94,7 +92,6 @@ function BackgroundDecor() {
 	);
 }
 
-// --- 3. 封装卡片组件 ---
 function RoomCard({
 	config,
 	onClick,
@@ -233,7 +230,7 @@ export function RoomPage() {
 			{/* 内容区域 */}
 			<main className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
 				<div className="relative mb-16 text-center">
-					<h2 className="text-3xl font-black tracking-tight text-gray-900 sm:text-5xl dark:text-white">
+					<h2 className="text-2xl font-black tracking-tight text-gray-900 sm:text-4xl dark:text-white">
 						准备好
 						<span className="bg-linear-to-r from-blue-600 to-purple-500 bg-clip-text text-transparent">
 							开始
@@ -242,7 +239,7 @@ export function RoomPage() {
 					</h2>
 					<p className="mx-auto mt-6 max-w-2xl text-lg font-medium text-gray-500 dark:text-gray-400">
 						{user
-							? `你好 ${user.name}! 选择一个房间类型，开始你的创作之旅吧！`
+							? `${user.name}，开始你的创作之旅吧！`
 							: '请先登录以访问房间功能。'}
 					</p>
 				</div>
