@@ -22,7 +22,7 @@ const app = new Elysia()
 	.use(
 		cors({
 			// origin: ['https://infinite.ichiyo.in', 'https://infinite.server.ichiyo.in'],
-			origin: ['http://localhost:5173', 'http://localhost:3000'],
+			origin: ['http://localhost:5174', 'http://localhost:3000'],
 			credentials: true,
 		})
 	)

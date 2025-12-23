@@ -67,7 +67,7 @@ export function Register() {
 	};
 
 	return (
-		<div className="flex min-h-screen">
+		<div className="flex min-h-screen w-full bg-white selection:bg-zinc-900 selection:text-white">
 			{/* 左侧：注册表单 */}
 			<div className="flex flex-1 items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
 				<div className="w-full max-w-md space-y-8">
@@ -173,90 +173,111 @@ export function Register() {
 				</div>
 			</div>
 
-			{/* 右侧：展示区 */}
-			<div className="hidden bg-zinc-50 lg:flex lg:flex-1 lg:flex-col lg:justify-center lg:px-8 lg:py-12">
-				<div className="relative mx-auto w-full max-w-md">
-					{/* 模拟白板背景 */}
-					<div className="relative rounded-2xl border border-zinc-200 bg-white p-12 shadow-sm">
-						{/* 点状网格背景 */}
-						<div
-							className="absolute inset-0 rounded-2xl opacity-[0.15]"
-							style={{
-								backgroundImage:
-									'radial-gradient(circle, #71717a 1px, transparent 1px)',
-								backgroundSize: '24px 24px',
-							}}
-						></div>
+			{/* 右侧：装饰展示区 */}
+			<div className="relative hidden overflow-hidden bg-zinc-50 lg:flex lg:w-1/2 lg:flex-col lg:items-center lg:justify-center">
+				{/* 背景装饰图案 */}
+				<div className="absolute inset-0 z-0 opacity-40">
+					<div className="animate-blob absolute -right-4 bottom-0 h-72 w-72 rounded-full bg-blue-300 opacity-20 mix-blend-multiply blur-3xl filter"></div>
+					<div className="animate-blob animation-delay-2000 absolute bottom-0 -left-4 h-72 w-72 rounded-full bg-indigo-300 opacity-20 mix-blend-multiply blur-3xl filter"></div>
+					<div className="animate-blob animation-delay-4000 absolute -top-8 right-20 h-72 w-72 rounded-full bg-sky-300 opacity-20 mix-blend-multiply blur-3xl filter"></div>
+				</div>
 
-						{/* 笔记内容 */}
-						<div className="relative space-y-8">
-							{/* 特性列表 */}
-							<div className="space-y-6 pt-4">
-								<div className="flex items-start gap-4">
-									<div className="mt-1.5 shrink-0">
-										<div className="h-2 w-2 rounded-full bg-zinc-700"></div>
-									</div>
-									<div className="flex-1">
-										<div className="mb-1 text-base font-semibold text-zinc-800">
-											零门槛开始
+				<div className="relative z-10 w-full max-w-lg px-8">
+					{/* 模拟堆叠效果的卡片 */}
+					<div className="relative">
+						<div className="absolute inset-0 translate-x-2 translate-y-2 -rotate-2 rounded-2xl border border-zinc-200 bg-zinc-100 shadow-sm"></div>
+
+						{/* 主卡片 */}
+						<div className="relative rotate-1 rounded-2xl border border-zinc-200/60 bg-white/80 p-10 shadow-xl backdrop-blur-sm transition-transform duration-500 hover:rotate-1">
+							{/* 点状网格背景 */}
+							<div
+								className="pointer-events-none absolute inset-0 rounded-2xl opacity-[0.08]"
+								style={{
+									backgroundImage:
+										'radial-gradient(#18181b 1px, transparent 1px)',
+									backgroundSize: '20px 20px',
+								}}
+							></div>
+
+							{/* 笔记内容 */}
+							<div className="relative space-y-10">
+								{/* 装饰性标题 */}
+								<div>
+									<div className="mb-2 h-2 w-24 rounded-full bg-zinc-100"></div>
+									<h3 className="text-xl font-bold tracking-tight text-zinc-800">
+										Join the Community
+									</h3>
+								</div>
+
+								{/* 特性列表 */}
+								<div className="space-y-8">
+									<div className="group flex items-start gap-4">
+										<div className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 transition-colors group-hover:border-zinc-900 group-hover:bg-zinc-900">
+											<div className="h-1.5 w-1.5 rounded-full bg-zinc-400 transition-colors group-hover:bg-white"></div>
 										</div>
-										<div className="h-px w-full bg-zinc-200"></div>
-										<p className="mt-1 text-sm text-zinc-600">
-											简单注册即可开始创作之旅
-										</p>
+										<div className="flex-1">
+											<div className="text-base font-semibold text-zinc-900">
+												零门槛开始
+											</div>
+											<p className="mt-1 text-sm leading-relaxed text-zinc-500">
+												无需复杂配置，简单注册即可开启创作之旅。
+											</p>
+										</div>
+									</div>
+
+									<div className="group flex items-start gap-4">
+										<div className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 transition-colors group-hover:border-zinc-900 group-hover:bg-zinc-900">
+											<div className="h-1.5 w-1.5 rounded-full bg-zinc-400 transition-colors group-hover:bg-white"></div>
+										</div>
+										<div className="flex-1">
+											<div className="text-base font-semibold text-zinc-900">
+												加入社区
+											</div>
+											<p className="mt-1 text-sm leading-relaxed text-zinc-500">
+												与其他创作者一起分享交流，获取无限灵感。
+											</p>
+										</div>
+									</div>
+
+									<div className="group flex items-start gap-4">
+										<div className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 transition-colors group-hover:border-zinc-900 group-hover:bg-zinc-900">
+											<div className="h-1.5 w-1.5 rounded-full bg-zinc-400 transition-colors group-hover:bg-white"></div>
+										</div>
+										<div className="flex-1">
+											<div className="text-base font-semibold text-zinc-900">
+												随时随地
+											</div>
+											<p className="mt-1 text-sm leading-relaxed text-zinc-500">
+												云端实时同步，在任何设备上访问你的创作。
+											</p>
+										</div>
 									</div>
 								</div>
 
-								<div className="flex items-start gap-4">
-									<div className="mt-1.5 shrink-0">
-										<div className="h-2 w-2 rounded-full bg-zinc-700"></div>
-									</div>
-									<div className="flex-1">
-										<div className="mb-1 text-base font-semibold text-zinc-800">
-											加入社区
-										</div>
-										<div className="h-px w-full bg-zinc-200"></div>
-										<p className="mt-1 text-sm text-zinc-600">
-											与其他创作者一起分享交流
-										</p>
-									</div>
+								{/* 装饰性涂鸦 */}
+								<div className="pt-2">
+									<svg
+										width="100%"
+										height="40"
+										className="opacity-40"
+										viewBox="0 0 340 40"
+									>
+										<path
+											d="M10 20 Q90 25 170 20 T330 20"
+											stroke="#18181b"
+											strokeWidth="2"
+											fill="none"
+											strokeLinecap="round"
+											strokeDasharray="4,6"
+										/>
+									</svg>
 								</div>
-
-								<div className="flex items-start gap-4">
-									<div className="mt-1.5 shrink-0">
-										<div className="h-2 w-2 rounded-full bg-zinc-700"></div>
-									</div>
-									<div className="flex-1">
-										<div className="mb-1 text-base font-semibold text-zinc-800">
-											随时随地
-										</div>
-										<div className="h-px w-full bg-zinc-200"></div>
-										<p className="mt-1 text-sm text-zinc-600">
-											在任何设备上访问你的创作
-										</p>
-									</div>
-								</div>
-							</div>
-
-							{/* 装饰性手绘线条 */}
-							<div className="pt-6">
-								<svg width="100%" height="40" className="opacity-20">
-									<path
-										d="M20 20 Q100 15 180 20 Q260 25 340 20"
-										stroke="#18181b"
-										strokeWidth="2"
-										fill="none"
-										strokeLinecap="round"
-										strokeDasharray="3,6"
-									/>
-								</svg>
 							</div>
 						</div>
 					</div>
 
-					{/* 底部提示文字 */}
-					<p className="mt-6 text-center text-sm text-zinc-500">
-						加入创意社区，释放你的想象力
+					<p className="mt-10 text-center text-sm font-medium tracking-wide text-zinc-400">
+						INFINITE BRAIN &copy; {new Date().getFullYear()}
 					</p>
 				</div>
 			</div>
