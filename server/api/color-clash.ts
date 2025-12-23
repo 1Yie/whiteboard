@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { colorClashRooms, colorClashPlayers } from '../db/schema';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, inArray } from 'drizzle-orm';
 import { auth } from '../utils/verify';
 
 // 生成房间ID
@@ -51,7 +51,7 @@ export const colorClashRoutes = new Elysia({ prefix: '/color-clash' })
 						eq(colorClashPlayers.isConnected, true)
 					)
 				)
-				.where(eq(colorClashRooms.status, 'waiting'))
+				.where(inArray(colorClashRooms.status, ['waiting', 'playing']))
 				.groupBy(colorClashRooms.id)
 				.orderBy(sql`${colorClashRooms.createdAt} DESC`);
 
