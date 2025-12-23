@@ -16,6 +16,18 @@ async function migrate() {
       )
     `);
 
+		// 检查last_login_token列是否存在，如果不存在则添加
+		const columns = await db.all(`PRAGMA table_info(users)`);
+		const hasLastLoginToken = columns.some(
+			(col: any) => col.name === 'last_login_token'
+		);
+
+		if (!hasLastLoginToken) {
+			await db.run(`
+				ALTER TABLE users ADD COLUMN last_login_token TEXT
+			`);
+		}
+
 		// 创建board_rooms表
 		await db.run(`
       CREATE TABLE IF NOT EXISTS board_rooms (

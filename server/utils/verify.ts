@@ -1,5 +1,8 @@
 import { Elysia } from 'elysia';
 import { jwt } from '@elysiajs/jwt';
+import { db } from '../db';
+import { users } from '../db/schema';
+import { eq } from 'drizzle-orm';
 
 export const TIME_OUT = 7 * 24 * 60 * 60; // 7天
 export const JWT_SECRET =
@@ -20,7 +23,7 @@ export const jwtAccess = (app: Elysia) =>
 	);
 
 export const auth = (app: Elysia) =>
-	app.use(jwtAccess).derive(async ({ jwt, cookie }) => {
+	app.use(jwtAccess).derive(async ({ jwt, cookie, set }) => {
 		const token = cookie.auth?.value;
 
 		if (!token) throw new Error('未登录');
@@ -31,7 +34,19 @@ export const auth = (app: Elysia) =>
 		const payload = rawPayload as unknown as JwtPayload;
 
 		if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
+			set.status = 401;
 			throw new Error('Token 已过期');
+		}
+
+		// 检查last_login_token是否匹配，防止多重登录
+		const [user] = await db
+			.select({ lastLoginToken: users.lastLoginToken })
+			.from(users)
+			.where(eq(users.id, payload.id));
+
+		if (!user || user.lastLoginToken !== token) {
+			set.status = 422;
+			throw new Error('会话已失效，请重新登录');
 		}
 
 		return {

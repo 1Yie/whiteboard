@@ -170,6 +170,12 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
 				exp: Math.floor(Date.now() / 1000) + TIME_OUT,
 			});
 
+			// 更新用户的最后登录token，防止多重登录
+			await db
+				.update(users)
+				.set({ lastLoginToken: token })
+				.where(eq(users.id, user.id));
+
 			// 生产环境开启 httpOnly: true
 			if (cookie.auth) {
 				cookie.auth.set({
@@ -203,6 +209,31 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
 		}
 	)
 
+	.post(
+		'/logout',
+		async ({ cookie }) => {
+			if (cookie.auth) {
+				cookie.auth.set({
+					value: '',
+					httpOnly: false,
+					maxAge: 0,
+					path: '/',
+				});
+			}
+			return { success: true, message: '登出成功' };
+		},
+		{
+			response: {
+				200: SuccessResponse,
+			},
+			detail: {
+				tags: ['Auth'],
+				summary: '退出登录',
+				description: '清除用户 Cookie。',
+			},
+		}
+	)
+
 	.use(auth)
 	.get(
 		'/me',
@@ -231,31 +262,6 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
 				tags: ['Auth'],
 				summary: '获取当前用户',
 				description: '通过 Cookie 中的 Token 验证用户身份。',
-			},
-		}
-	)
-
-	.post(
-		'/logout',
-		async ({ cookie }) => {
-			if (cookie.auth) {
-				cookie.auth.set({
-					value: '',
-					httpOnly: false,
-					maxAge: 0,
-					path: '/',
-				});
-			}
-			return { success: true, message: '登出成功' };
-		},
-		{
-			response: {
-				200: SuccessResponse,
-			},
-			detail: {
-				tags: ['Auth'],
-				summary: '退出登录',
-				description: '清除用户 Cookie。',
 			},
 		}
 	)
