@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 // import { Switch } from '@/components/ui/switch';
@@ -38,7 +38,7 @@ import { toast } from 'sonner';
 
 export function SettingsPage() {
 	const navigate = useNavigate();
-	const { user, setUser } = useAuth();
+	const { user, setUser, refreshUser } = useAuth();
 
 	// 设置状态，从 localStorage 初始化
 	// const [darkMode, setDarkMode] = useState(
@@ -61,6 +61,11 @@ export function SettingsPage() {
 	const [newPassword, setNewPassword] = useState('');
 	const [confirmPassword, setConfirmPassword] = useState('');
 	const [isUpdating, setIsUpdating] = useState(false);
+
+	useEffect(() => {
+		refreshUser();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
 	// 应用暗色模式
 	// useEffect(() => {

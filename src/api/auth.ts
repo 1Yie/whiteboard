@@ -28,8 +28,11 @@ export const authApi = {
 	 */
 	checkAuth: async () => {
 		const response = await client.api.auth.me.get();
-		// 如果status是401，从error中提取消息
-		if (response.status === 401 && response.error) {
+		// 如果status是401或422，从error中提取消息
+		if (
+			(response.status === 401 || response.status === 422) &&
+			response.error
+		) {
 			const err = response.error as { message?: string };
 			return { success: false, message: err?.message || '认证失败' };
 		}
