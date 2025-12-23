@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { optionalAuth } from '../../utils/verify';
 import { db } from '../../db';
-import { colorClashRooms, colorClashPlayers } from '../../db/schema';
+import { colorClashRooms, colorClashPlayers, users } from '../../db/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 
@@ -572,10 +572,29 @@ export const colorClashWsRoute = new Elysia()
 		]),
 
 		async open(ws) {
-			const user = ws.data.user;
+			const { user, token } = ws.data;
 			const userId = user.id.toString();
 			const username = user.name;
 			const { roomId } = ws.data.query;
+
+			if (typeof user.id === 'number') {
+				const [dbUser] = await db
+					.select({ lastLoginToken: users.lastLoginToken })
+					.from(users)
+					.where(eq(users.id, user.id));
+
+				// 如果连上的这一刻 Token 就不对，直接拒绝
+				if (!dbUser || dbUser.lastLoginToken !== token) {
+					ws.send(
+						JSON.stringify({
+							type: 'error',
+							message: '会话已失效，请重新登录',
+						})
+					);
+					ws.close();
+					return;
+				}
+			}
 
 			// 管理连接
 			const existingConnection = userConnections.get(userId);
@@ -722,10 +741,32 @@ export const colorClashWsRoute = new Elysia()
 		},
 
 		async message(ws, message) {
-			const user = ws.data.user;
+			const { user, token } = ws.data;
 			const userId = user.id.toString();
 			const username = user.name;
 			const { roomId } = ws.data.query;
+
+			if (typeof user.id === 'number') {
+				const [dbUser] = await db
+					.select({ lastLoginToken: users.lastLoginToken })
+					.from(users)
+					.where(eq(users.id, user.id));
+
+				if (!dbUser || dbUser.lastLoginToken !== token) {
+					console.warn(
+						`[KICK] 用户 ${user.name} 身份失效，正在强制断开连接...`
+					);
+
+					ws.send({
+						type: 'error',
+						message: '会话已失效，请重新登录',
+						timestamp: Date.now(),
+					});
+
+					ws.close();
+					return;
+				}
+			}
 
 			try {
 				// 使用类型守卫确保消息类型正确

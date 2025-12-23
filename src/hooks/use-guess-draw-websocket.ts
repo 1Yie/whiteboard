@@ -4,7 +4,9 @@ import type { GuessDrawClientMessage, DrawMessage } from '@/api/guess-draw';
 
 type GuessDrawSocket = ReturnType<typeof guessDrawWsApi.connect>;
 
-type ServerMessage = GuessDrawClientMessage;
+type ServerMessage =
+	| GuessDrawClientMessage
+	| { type: 'error'; message: string; timestamp: number };
 
 type MessageListener = (message: ServerMessage) => void;
 
@@ -20,12 +22,15 @@ export function useGuessDrawWebSocket(enabled: boolean, roomId?: string) {
 	const listenersRef = useRef<Set<MessageListener>>(new Set());
 	const reconnectTimeoutRef = useRef<number | undefined>(undefined);
 
+	const isAuthExpiringRef = useRef(false);
+
 	useEffect(() => {
 		if (!enabled || !roomId) {
 			return;
 		}
 
 		function connect() {
+			if (isAuthExpiringRef.current) return;
 			try {
 				setIsConnecting(true);
 				const ws = guessDrawWsApi.connect(roomId!);
@@ -39,6 +44,27 @@ export function useGuessDrawWebSocket(enabled: boolean, roomId?: string) {
 				}
 
 				ws.subscribe((event: MessageEvent | { data: ServerMessage }) => {
+					const rawData = event.data as ServerMessage;
+					const messages = Array.isArray(rawData) ? rawData : [rawData];
+					for (const message of messages) {
+						if (
+							message.type === 'error' &&
+							message.message?.includes('会话已失效')
+						) {
+							console.error('检测到身份失效，正在销毁连接...');
+							isAuthExpiringRef.current = true;
+
+							if (reconnectTimeoutRef.current) {
+								clearTimeout(reconnectTimeoutRef.current);
+								reconnectTimeoutRef.current = undefined;
+							}
+
+							window.dispatchEvent(new CustomEvent('auth:session-expired'));
+							ws.close();
+							return;
+						}
+					}
+
 					try {
 						const message = (
 							'data' in event ? event.data : event

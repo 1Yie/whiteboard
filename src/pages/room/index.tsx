@@ -7,23 +7,156 @@ import {
 	CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, LogOut, Settings, User } from 'lucide-react';
+import {
+	Pen,
+	Palette,
+	Slack,
+	ArrowLeft,
+	LogOut,
+	Settings,
+	Check,
+	User,
+} from 'lucide-react';
 import { useAuth } from '../../context/auth-context';
+
+// --- 1. 配置定义 ---
+type RoomType = 'whiteboard' | 'guess-draw' | 'color-clash';
+
+interface RoomConfig {
+	id: RoomType;
+	title: string;
+	description: string;
+	icon: React.ElementType;
+	iconColor: string;
+	features: string[];
+	buttonText: string;
+	path: string;
+	shadowGlow: string; // 专属发光颜色
+}
+
+const ROOM_CONFIGS: RoomConfig[] = [
+	{
+		id: 'whiteboard',
+		title: '白板协作',
+		description: '多人实时协作的白板，支持绘制、文本、形状等元素。',
+		icon: Pen,
+		iconColor: 'text-blue-600',
+		features: ['实时同步绘制', '多用户协作', '撤销/撤回功能'],
+		buttonText: '进入无限画布',
+		path: '/room/whiteboard',
+		shadowGlow: 'hover:shadow-blue-500/20',
+	},
+	{
+		id: 'guess-draw',
+		title: '当代“毕加索”',
+		description: '有趣的猜画游戏，通过绘制和猜测来娱乐和交流。',
+		icon: Palette,
+		iconColor: 'text-green-600',
+		features: ['趣味猜画模式', '多人实时互动', '计分排名系统'],
+		buttonText: '进入你画我猜',
+		path: '/room/guess-draw',
+		shadowGlow: 'hover:shadow-green-500/20',
+	},
+	{
+		id: 'color-clash',
+		title: '发奋“涂”墙',
+		description: '实时多人颜色占领游戏，抢占更多画布空间获胜。',
+		icon: Slack,
+		iconColor: 'text-red-400',
+		features: ['实时颜色占领', '多人在线对战', '计分排名系统'],
+		buttonText: '进入颜色对抗',
+		path: '/room/color-clash',
+		shadowGlow: 'hover:shadow-red-500/20',
+	},
+];
+
+// --- 2. 背景炫光装饰组件 ---
+function BackgroundDecor() {
+	return (
+		<div className="fixed inset-0 -z-10 overflow-hidden">
+			{/* 基础背景 */}
+			<div className="absolute inset-0 bg-gray-50 dark:bg-[#0a0a0c]" />
+
+			{/* 动态炫光位置 */}
+			<div className="absolute -top-[10%] -left-[10%] h-[60%] w-[60%] rounded-full bg-blue-400/10 blur-[120px] dark:bg-blue-600/5" />
+			<div className="absolute top-[20%] -right-[10%] h-[50%] w-[50%] rounded-full bg-purple-400/10 blur-[100px] dark:bg-purple-600/5" />
+			<div className="absolute -bottom-[10%] left-[20%] h-[40%] w-[50%] rounded-full bg-emerald-400/10 blur-[80px] dark:bg-emerald-600/5" />
+
+			{/* 微弱网格点纹理 */}
+			<div
+				className="absolute inset-0 opacity-[0.1] dark:opacity-[0.2]"
+				style={{
+					backgroundImage: `radial-gradient(#4f4f4f 0.5px, transparent 0.5px)`,
+					backgroundSize: '24px 24px',
+				}}
+			/>
+		</div>
+	);
+}
+
+// --- 3. 封装卡片组件 ---
+function RoomCard({
+	config,
+	onClick,
+}: {
+	config: RoomConfig;
+	onClick: (path: string) => void;
+}) {
+	const { icon: Icon } = config;
+
+	return (
+		<Card
+			className={`group relative flex cursor-pointer flex-col border-white/40 bg-white/70 backdrop-blur-md transition-all duration-300 hover:-translate-y-2 hover:border-gray-300 hover:shadow-2xl dark:border-gray-800/50 dark:bg-gray-900/70 ${config.shadowGlow}`}
+			onClick={() => onClick(config.path)}
+		>
+			<CardHeader>
+				<CardTitle className="flex items-center gap-3 text-xl">
+					<div
+						className={`rounded-lg bg-gray-50 p-2 transition-all duration-500 group-hover:scale-110 group-hover:rotate-[8deg] dark:bg-gray-800`}
+					>
+						<Icon className={`h-8 w-8 ${config.iconColor}`} />
+					</div>
+					<span className="font-bold text-gray-900 dark:text-gray-100">
+						{config.title}
+					</span>
+				</CardTitle>
+				<CardDescription className="min-h-12 text-sm leading-relaxed">
+					{config.description}
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex flex-1 flex-col gap-6">
+				<div className="space-y-3">
+					{config.features.map((feature, index) => (
+						<div
+							key={index}
+							className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400"
+						>
+							<div className="flex h-5 w-5 items-center justify-center rounded-full bg-green-500/10">
+								<Check className="h-3 w-3 text-green-600 dark:text-green-400" />
+							</div>
+							{feature}
+						</div>
+					))}
+				</div>
+				<Button
+					className="relative mt-auto overflow-hidden font-semibold transition-all active:scale-95"
+					size="lg"
+				>
+					<span className="relative z-10">{config.buttonText}</span>
+					{/* 扫光动画 */}
+					<div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+				</Button>
+			</CardContent>
+		</Card>
+	);
+}
 
 export function RoomPage() {
 	const navigate = useNavigate();
 	const { user, logout } = useAuth();
 
-	const handleSelectRoomType = (
-		type: 'whiteboard' | 'guess-draw' | 'color-clash'
-	) => {
-		if (type === 'whiteboard') {
-			navigate('/room/whiteboard');
-		} else if (type === 'guess-draw') {
-			navigate('/room/guess-draw');
-		} else if (type === 'color-clash') {
-			navigate('/room/color-clash');
-		}
+	const handleSettings = () => {
+		navigate('/settings');
 	};
 
 	const handleLogout = async () => {
@@ -31,13 +164,10 @@ export function RoomPage() {
 		navigate('/');
 	};
 
-	const handleSettings = () => {
-		navigate('/settings');
-	};
-
 	return (
-		<div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-			{/* 顶部导航栏 */}
+		<div className="relative min-h-screen selection:bg-blue-100">
+			<BackgroundDecor />
+
 			<header className="sticky top-0 z-10 border-b bg-white px-4 py-3 sm:px-6 lg:px-8 dark:bg-gray-800">
 				<div className="mx-auto flex max-w-7xl items-center justify-between">
 					<div className="flex items-center gap-4">
@@ -100,280 +230,33 @@ export function RoomPage() {
 				</div>
 			</header>
 
-			<div className="mx-auto max-w-4xl p-8">
-				{/* 页面标题 */}
-				<header className="mb-12 text-center">
-					<h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-						选择房间类型
-					</h1>
-					<p className="mt-2 text-lg text-gray-600 dark:text-gray-400">
-						{user ? (
-							<>欢迎回来，{user.name}！</>
-						) : (
-							<>请先登录以访问房间功能。</>
-						)}
+			{/* 内容区域 */}
+			<main className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+				<div className="relative mb-16 text-center">
+					<h2 className="text-3xl font-black tracking-tight text-gray-900 sm:text-5xl dark:text-white">
+						准备好
+						<span className="bg-linear-to-r from-blue-600 to-purple-500 bg-clip-text text-transparent">
+							开始
+						</span>
+						了吗？
+					</h2>
+					<p className="mx-auto mt-6 max-w-2xl text-lg font-medium text-gray-500 dark:text-gray-400">
+						{user
+							? `你好 ${user.name}! 选择一个房间类型，开始你的创作之旅吧！`
+							: '请先登录以访问房间功能。'}
 					</p>
-				</header>
-
-				{/* 房间类型选择 */}
-				<div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-					{/* 白板房间 */}
-					<Card className="cursor-pointer transition-all hover:border-gray-400 hover:shadow-lg">
-						<CardHeader>
-							<CardTitle className="flex items-center gap-3">
-								<svg
-									className="h-8 w-8 text-blue-600"
-									fill="none"
-									stroke="currentColor"
-									viewBox="0 0 24 24"
-								>
-									<path
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										strokeWidth={2}
-										d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-									/>
-								</svg>
-								白板协作
-							</CardTitle>
-							<CardDescription>
-								多人实时协作的白板，支持绘制、文本、形状等元素。
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<div className="space-y-4">
-								<div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-									<svg
-										className="h-4 w-4"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M5 13l4 4L19 7"
-										/>
-									</svg>
-									实时同步绘制
-								</div>
-								<div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-									<svg
-										className="h-4 w-4"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M5 13l4 4L19 7"
-										/>
-									</svg>
-									多用户协作
-								</div>
-								<div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-									<svg
-										className="h-4 w-4"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M5 13l4 4L19 7"
-										/>
-									</svg>
-									撤销/撤回功能
-								</div>
-								<Button
-									onClick={() => handleSelectRoomType('whiteboard')}
-									className="w-full"
-									size="lg"
-								>
-									进入无限画布
-								</Button>
-							</div>
-						</CardContent>
-					</Card>
-
-					{/* 猜画游戏 */}
-					<Card className="cursor-pointer transition-all hover:border-gray-400 hover:shadow-lg">
-						<CardHeader>
-							<CardTitle className="flex items-center gap-3">
-								<svg
-									className="h-8 w-8 text-green-600"
-									fill="none"
-									stroke="currentColor"
-									viewBox="0 0 24 24"
-								>
-									<path
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										strokeWidth={2}
-										d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-									/>
-								</svg>
-								当代“毕加索”
-							</CardTitle>
-							<CardDescription>
-								有趣的猜画游戏，通过绘制和猜测来娱乐和交流。
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<div className="space-y-4">
-								<div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-									<svg
-										className="h-4 w-4"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M5 13l4 4L19 7"
-										/>
-									</svg>
-									趣味猜画模式
-								</div>
-								<div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-									<svg
-										className="h-4 w-4"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M5 13l4 4L19 7"
-										/>
-									</svg>
-									多人实时互动
-								</div>
-								<div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-									<svg
-										className="h-4 w-4"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M5 13l4 4L19 7"
-										/>
-									</svg>
-									计分排名系统
-								</div>
-								<Button
-									onClick={() => handleSelectRoomType('guess-draw')}
-									className="w-full"
-									size="lg"
-								>
-									进入你画我猜
-								</Button>
-							</div>
-						</CardContent>
-					</Card>
-
-					{/* 颜色对抗 */}
-					<Card className="cursor-pointer transition-all hover:border-gray-400 hover:shadow-lg">
-						<CardHeader>
-							<CardTitle className="flex items-center gap-3">
-								<svg
-									className="h-8 w-8 text-purple-600"
-									fill="none"
-									stroke="currentColor"
-									viewBox="0 0 24 24"
-								>
-									{/* 九个不同颜色的圆点 */}
-									<circle cx="6" cy="6" r="1.5" fill="#FF6B6B" />
-									<circle cx="12" cy="6" r="1.5" fill="#4ECDC4" />
-									<circle cx="18" cy="6" r="1.5" fill="#45B7D1" />
-									<circle cx="6" cy="12" r="1.5" fill="#FFA07A" />
-									<circle cx="12" cy="12" r="1.5" fill="#98D8C8" />
-									<circle cx="18" cy="12" r="1.5" fill="#F7DC6F" />
-									<circle cx="6" cy="18" r="1.5" fill="#BB8FCE" />
-									<circle cx="12" cy="18" r="1.5" fill="#85C1E9" />
-									<circle cx="18" cy="18" r="1.5" fill="#F8C471" />
-								</svg>
-								发奋“涂”墙
-							</CardTitle>
-							<CardDescription>
-								实时多人颜色占领游戏，抢占更多画布空间获胜。
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<div className="space-y-4">
-								<div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-									<svg
-										className="h-4 w-4"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M5 13l4 4L19 7"
-										/>
-									</svg>
-									实时颜色占领
-								</div>
-								<div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-									<svg
-										className="h-4 w-4"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M5 13l4 4L19 7"
-										/>
-									</svg>
-									多人在线对战
-								</div>
-								<div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-									<svg
-										className="h-4 w-4"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth={2}
-											d="M5 13l4 4L19 7"
-										/>
-									</svg>
-									计分排名系统
-								</div>
-								<Button
-									onClick={() => handleSelectRoomType('color-clash')}
-									className="w-full"
-									size="lg"
-								>
-									进入颜色对抗
-								</Button>
-							</div>
-						</CardContent>
-					</Card>
 				</div>
-			</div>
+
+				<div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-3">
+					{ROOM_CONFIGS.map((config) => (
+						<RoomCard
+							key={config.id}
+							config={config}
+							onClick={(path) => navigate(path)}
+						/>
+					))}
+				</div>
+			</main>
 		</div>
 	);
 }

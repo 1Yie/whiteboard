@@ -20,6 +20,7 @@ export function useColorClashWebSocket(enabled: boolean, roomId?: string) {
 	const socketRef = useRef<ColorClashSocket | null>(null);
 	const listenersRef = useRef<Set<MessageListener>>(new Set());
 	const reconnectTimeoutRef = useRef<number | undefined>(undefined);
+	const isAuthExpiringRef = useRef(false);
 
 	useEffect(() => {
 		if (!enabled || !roomId) {
@@ -27,6 +28,7 @@ export function useColorClashWebSocket(enabled: boolean, roomId?: string) {
 		}
 
 		function connect() {
+			if (isAuthExpiringRef.current) return;
 			try {
 				setIsConnecting(true);
 				const ws = colorClashWsApi.connect(roomId!);
@@ -40,6 +42,25 @@ export function useColorClashWebSocket(enabled: boolean, roomId?: string) {
 				}
 
 				ws.subscribe((event: MessageEvent | { data: ServerMessage }) => {
+					const message = event.data as ServerMessage;
+					if (
+						message.type === 'error' &&
+						message.message.includes('会话已失效')
+					) {
+						console.error('检测到身份失效，正在销毁连接...');
+
+						isAuthExpiringRef.current = true;
+
+						if (reconnectTimeoutRef.current) {
+							clearTimeout(reconnectTimeoutRef.current);
+							reconnectTimeoutRef.current = undefined;
+						}
+
+						window.dispatchEvent(new CustomEvent('auth:session-expired'));
+
+						ws.close();
+						return;
+					}
 					try {
 						const message = (event as MessageEvent).data as ServerMessage;
 
@@ -66,9 +87,34 @@ export function useColorClashWebSocket(enabled: boolean, roomId?: string) {
 			}
 		}
 
+		const handleAuthFailure = () => {
+			console.warn('WebSocket 接收到认证失效指令，正在自我销毁...');
+			isAuthExpiringRef.current = true;
+
+			if (reconnectTimeoutRef.current) {
+				clearTimeout(reconnectTimeoutRef.current);
+				reconnectTimeoutRef.current = undefined;
+			}
+
+			if (socketRef.current) {
+				try {
+					socketRef.current.close();
+				} catch (e) {
+					console.log('关闭 WebSocket 连接失败:', e);
+				}
+				socketRef.current = null;
+			}
+
+			setIsConnected(false);
+		};
+
+		window.addEventListener('auth:session-expired', handleAuthFailure);
+		window.addEventListener('auth:token-expired', handleAuthFailure);
+
 		connect();
 
 		return () => {
+			isAuthExpiringRef.current = false;
 			if (reconnectTimeoutRef.current) {
 				clearTimeout(reconnectTimeoutRef.current);
 			}
@@ -76,6 +122,9 @@ export function useColorClashWebSocket(enabled: boolean, roomId?: string) {
 				socketRef.current.close();
 			}
 			socketRef.current = null;
+
+			window.removeEventListener('auth:session-expired', handleAuthFailure);
+			window.removeEventListener('auth:token-expired', handleAuthFailure);
 		};
 	}, [enabled, roomId]);
 

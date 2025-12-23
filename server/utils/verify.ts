@@ -61,43 +61,33 @@ export const optionalAuth = (app: Elysia) =>
 	app.use(jwtAccess).derive(async ({ jwt, cookie }) => {
 		const token = cookie.auth?.value;
 
-		// 如果没有 token，返回游客用户
-		if (!token) {
-			return {
-				user: {
-					id: `guest-${crypto.randomUUID()}`,
-					name: 'Guest',
-				},
-			};
-		}
+		// 这里的 guestUser 也要包含 token 字段，设为 undefined 或 null
+		const guestUser = () => ({
+			user: { id: `guest-${crypto.randomUUID()}`, name: 'Guest' },
+			token: undefined, // 补上这一行
+		});
+
+		if (!token) return guestUser();
 
 		const rawPayload = await jwt.verify(token as string);
-		if (!rawPayload) {
-			// token 无效，返回游客用户
-			return {
-				user: {
-					id: `guest-${crypto.randomUUID()}`,
-					name: 'Guest',
-				},
-			};
-		}
+		if (!rawPayload) return guestUser();
 
 		const payload = rawPayload as unknown as JwtPayload;
 
-		if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
-			// Token 已过期，返回游客用户
-			return {
-				user: {
-					id: `guest-${crypto.randomUUID()}`,
-					name: 'Guest',
-				},
-			};
-		}
+		// 检查过期
+		if (payload.exp && payload.exp < Math.floor(Date.now() / 1000))
+			return guestUser();
+
+		// 检查数据库
+		const [user] = await db
+			.select({ lastLoginToken: users.lastLoginToken })
+			.from(users)
+			.where(eq(users.id, payload.id));
+
+		if (!user || user.lastLoginToken !== token) return guestUser();
 
 		return {
-			user: {
-				...payload,
-				id: payload.id,
-			},
+			user: { ...payload, id: payload.id },
+			token, // 只有这里返回了真正的 token
 		};
 	});

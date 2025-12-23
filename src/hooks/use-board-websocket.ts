@@ -74,6 +74,8 @@ export function useBoardWebSocket(
 		new Set()
 	);
 
+	const isAuthExpiringRef = useRef(false);
+
 	useEffect(() => {
 		// 只要有 roomId，无论是否登录都应该连接
 		if (!roomId) {
@@ -96,6 +98,7 @@ export function useBoardWebSocket(
 		}
 
 		function connectWebSocket() {
+			if (isAuthExpiringRef.current) return;
 			try {
 				console.log('尝试连接 WebSocket... 房间:', roomId);
 				setIsConnecting(true);
@@ -111,6 +114,11 @@ export function useBoardWebSocket(
 				}
 
 				ws.on('close', () => {
+					if (isAuthExpiringRef.current) {
+						console.log('认证失效，已拦截重连。');
+						return;
+					}
+
 					console.log('WebSocket 连接关闭');
 					setIsConnected(false);
 					setIsConnecting(false);
@@ -133,6 +141,25 @@ export function useBoardWebSocket(
 
 				ws.subscribe((event: MessageEvent) => {
 					const message = event.data as ServerMessage;
+
+					if (
+						message.type === 'error' &&
+						message.message.includes('会话已失效')
+					) {
+						console.error('检测到身份失效，正在销毁连接...');
+
+						isAuthExpiringRef.current = true;
+
+						if (reconnectTimeoutRef.current) {
+							clearTimeout(reconnectTimeoutRef.current);
+							reconnectTimeoutRef.current = undefined;
+						}
+
+						window.dispatchEvent(new CustomEvent('auth:session-expired'));
+
+						ws.close();
+						return;
+					}
 
 					// 过滤掉高频日志，只打印关键信息
 					if (message.type !== 'draw' && message.type !== 'cursor') {
@@ -168,9 +195,36 @@ export function useBoardWebSocket(
 			}
 		}
 
+		const handleAuthFailure = () => {
+			console.warn('WebSocket 接收到认证失效指令，正在自我销毁...');
+			isAuthExpiringRef.current = true; // 锁定重连
+
+			// 1. 清除现有的重连定时器
+			if (reconnectTimeoutRef.current) {
+				clearTimeout(reconnectTimeoutRef.current);
+				reconnectTimeoutRef.current = undefined;
+			}
+
+			// 2. 立即关闭当前连接
+			if (socketRef.current) {
+				try {
+					socketRef.current.close();
+				} catch (e) {
+					console.log('关闭 WebSocket 连接失败:', e);
+				}
+				socketRef.current = null;
+			}
+
+			setIsConnected(false);
+		};
+
+		window.addEventListener('auth:session-expired', handleAuthFailure);
+		window.addEventListener('auth:token-expired', handleAuthFailure);
+
 		connectWebSocket();
 
 		return () => {
+			isAuthExpiringRef.current = false;
 			if (reconnectTimeoutRef.current) {
 				clearTimeout(reconnectTimeoutRef.current);
 			}
@@ -181,6 +235,8 @@ export function useBoardWebSocket(
 					console.error('关闭 WebSocket 连接失败:', e);
 				}
 			}
+			window.removeEventListener('auth:session-expired', handleAuthFailure);
+			window.removeEventListener('auth:token-expired', handleAuthFailure);
 		};
 	}, [isLoggedIn, roomId]);
 

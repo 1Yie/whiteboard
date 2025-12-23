@@ -317,7 +317,6 @@ export function HomePage() {
 							typingSpeed={175}
 							deletingSpeed={130}
 							pauseDuration={2300}
-							showCursor={false}
 						/>
 					</h1>
 				</div>

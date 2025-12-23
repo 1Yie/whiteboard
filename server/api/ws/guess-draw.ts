@@ -12,6 +12,7 @@ import {
 	guessDrawRooms,
 	guessDrawPlayers,
 	guessDrawUsedWords,
+	users,
 } from '../../db/schema';
 import { eq, and } from 'drizzle-orm';
 
@@ -334,10 +335,32 @@ export const gameRoute = new Elysia()
 		},
 
 		async message(ws, message) {
-			const { user } = ws.data;
+			const { user, token } = ws.data;
 			const userId = user.id.toString();
 			const username = user.name;
 			const { roomId } = ws.data.query;
+
+			if (typeof user.id === 'number') {
+				const [dbUser] = await db
+					.select({ lastLoginToken: users.lastLoginToken })
+					.from(users)
+					.where(eq(users.id, user.id));
+
+				if (!dbUser || dbUser.lastLoginToken !== token) {
+					console.warn(
+						`[KICK] 用户 ${user.name} 身份失效，正在强制断开连接...`
+					);
+
+					ws.send({
+						type: 'error',
+						message: '会话已失效，请重新登录',
+						timestamp: Date.now(),
+					});
+
+					ws.close();
+					return;
+				}
+			}
 
 			// 处理游戏启动
 			if (message.type === 'game-start') {

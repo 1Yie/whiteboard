@@ -1,6 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../../db';
-import { strokes, userStats } from '../../db/schema';
+import { strokes, userStats, users } from '../../db/schema';
 import { eq, desc, and, asc } from 'drizzle-orm';
 import { optionalAuth } from '../../utils/verify';
 import { BoardMessageSchema } from '../../types';
@@ -76,9 +76,31 @@ export const boardRoute = new Elysia({ prefix: '/ws' })
 		},
 
 		async message(ws, message) {
-			const user = ws.data.user;
+			const { user, token } = ws.data;
 			const userId = user.id.toString();
 			const { roomId } = ws.data.query;
+
+			if (typeof user.id === 'number') {
+				const [dbUser] = await db
+					.select({ lastLoginToken: users.lastLoginToken })
+					.from(users)
+					.where(eq(users.id, user.id));
+
+				if (!dbUser || dbUser.lastLoginToken !== token) {
+					console.warn(
+						`[KICK] 用户 ${user.name} 身份失效，正在强制断开连接...`
+					);
+
+					ws.send({
+						type: 'error',
+						message: '会话已失效，请重新登录',
+						timestamp: Date.now(),
+					});
+
+					ws.close();
+					return;
+				}
+			}
 
 			const broadcastMsg = {
 				...message,
