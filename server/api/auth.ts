@@ -1,8 +1,6 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
-import { users } from '../db/schema';
-import { eq } from 'drizzle-orm';
 import { jwtAccess, auth, TIME_OUT } from '../utils/verify';
+import { authService } from '../services/auth';
 
 const SuccessResponse = t.Object({
 	success: t.Boolean(),
@@ -19,70 +17,19 @@ const UserSchema = t.Object({
 	name: t.String(),
 });
 
-type TurnstileVerifyResult = {
-	success: boolean;
-	'error-codes'?: string[];
-};
-
 export const authRoutes = new Elysia({ prefix: '/auth' })
 	.use(jwtAccess)
 
 	.post(
 		'/register',
 		async ({ body, set }) => {
-			const secretKey = process.env.TURNSTILE_SECRET_KEY;
-			const isDevelopment = process.env.NODE_ENV !== 'production';
-
-			console.log(
-				'环境变量 TURNSTILE_SECRET_KEY:',
-				secretKey ? '已设置' : '未设置'
+			const result = await authService.register(
+				body.username,
+				body.password,
+				body.captchaToken
 			);
-			console.log('开发环境模式:', isDevelopment);
-
-			if (!secretKey) {
-				console.error('TURNSTILE_SECRET_KEY 环境变量未设置');
-				set.status = 500;
-				return { success: false, message: '服务器配置错误' };
-			} else {
-				console.log(
-					'开始验证 Captcha Token:',
-					body.captchaToken.substring(0, 20) + '...'
-				);
-
-				const verifyRes = await fetch(
-					'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-					{
-						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-						method: 'POST',
-						body: new URLSearchParams({
-							secret: secretKey,
-							response: body.captchaToken,
-						}),
-					}
-				);
-
-				const captchaResult = (await verifyRes.json()) as TurnstileVerifyResult;
-				console.log('Captcha 验证结果:', captchaResult);
-
-				if (!captchaResult.success) {
-					console.warn('Turnstile 验证失败:', captchaResult);
-					set.status = 400;
-					return { success: false, message: '人机验证失败' };
-				}
-			}
-
-			const hashedPassword = await Bun.password.hash(body.password);
-			try {
-				await db.insert(users).values({
-					username: body.username,
-					password: hashedPassword,
-				});
-				return { success: true, message: '注册成功' };
-			} catch (e) {
-				set.status = 400;
-				console.warn(e);
-				return { success: false, message: '用户名已存在' };
-			}
+			set.status = result.status;
+			return { success: result.success, message: result.message };
 		},
 		{
 			body: t.Object({
@@ -105,88 +52,29 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
 	.post(
 		'/login',
 		async ({ body, jwt, set, cookie }) => {
-			const secretKey = process.env.TURNSTILE_SECRET_KEY;
-			const isDevelopment = process.env.NODE_ENV !== 'production';
-
-			console.log(
-				'登录请求 - 环境变量 TURNSTILE_SECRET_KEY:',
-				secretKey ? '已设置' : '未设置'
+			const result = await authService.login(
+				body.username,
+				body.password,
+				body.captchaToken,
+				jwt.sign
 			);
-			console.log('登录请求 - 开发环境模式:', isDevelopment);
 
-			// 验证 CAPTCHA Token
-			if (!secretKey) {
-				console.error('TURNSTILE_SECRET_KEY 环境变量未设置');
-				set.status = 500;
-				return { success: false, message: '服务器配置错误' };
-			} else {
-				console.log(
-					'开始验证登录 Captcha Token:',
-					body.captchaToken.substring(0, 20) + '...'
-				);
+			set.status = result.status;
 
-				const verifyRes = await fetch(
-					'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-					{
-						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-						method: 'POST',
-						body: new URLSearchParams({
-							secret: secretKey,
-							response: body.captchaToken,
-						}),
-					}
-				);
-
-				const captchaResult = (await verifyRes.json()) as TurnstileVerifyResult;
-				console.log('登录 Captcha 验证结果:', captchaResult);
-
-				if (!captchaResult.success) {
-					console.warn('登录 Turnstile 验证失败:', captchaResult);
-					set.status = 400;
-					return { success: false, message: '人机验证失败' };
+			if (result.success && result.token && result.user) {
+				// Set cookie in production with httpOnly: true
+				if (cookie.auth) {
+					cookie.auth.set({
+						value: result.token,
+						httpOnly: true,
+						maxAge: TIME_OUT,
+						path: '/',
+					});
 				}
+				return { success: true as const, user: result.user };
 			}
 
-			// 验证用户名和密码
-			const [user] = await db
-				.select()
-				.from(users)
-				.where(eq(users.username, body.username));
-
-			if (!user) {
-				set.status = 401;
-				return { success: false, message: '用户不存在' };
-			}
-
-			const isMatch = await Bun.password.verify(body.password, user.password);
-			if (!isMatch) {
-				set.status = 401;
-				return { success: false, message: '密码错误' };
-			}
-
-			const token = await jwt.sign({
-				id: user.id,
-				name: user.username,
-				exp: Math.floor(Date.now() / 1000) + TIME_OUT,
-			});
-
-			// 更新用户的最后登录token，防止多重登录
-			await db
-				.update(users)
-				.set({ lastLoginToken: token })
-				.where(eq(users.id, user.id));
-
-			// 生产环境开启 httpOnly: true
-			if (cookie.auth) {
-				cookie.auth.set({
-					value: token,
-					httpOnly: true,
-					maxAge: TIME_OUT,
-					path: '/',
-				});
-			}
-
-			return { success: true, user: { id: user.id, name: user.username } };
+			return { success: false as const, message: result.message || '登录失败' };
 		},
 		{
 			body: t.Object({
@@ -268,41 +156,31 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
 
 	.put(
 		'/profile',
-		async ({ body, user, set }) => {
-			// 检查用户名是否已被其他用户使用
-			if (body.username && body.username !== user.name) {
-				const [existingUser] = await db
-					.select()
-					.from(users)
-					.where(eq(users.username, body.username));
+		async ({ body, user, set, jwt, cookie }) => {
+			const result = await authService.updateProfile(
+				user.id,
+				user.name,
+				body.username,
+				body.password,
+				jwt.sign
+			);
 
-				if (existingUser) {
-					set.status = 409;
-					return { success: false, message: '用户名已被使用' };
-				}
+			set.status = result.status;
+
+			// If new token generated, update cookie
+			if (result.newToken && cookie.auth) {
+				cookie.auth.set({
+					value: result.newToken,
+					httpOnly: true,
+					maxAge: TIME_OUT,
+					path: '/',
+				});
 			}
-
-			// 准备更新数据
-			const updateData: Partial<typeof users.$inferInsert> = {};
-
-			if (body.username) {
-				updateData.username = body.username;
-			}
-
-			if (body.password) {
-				updateData.password = await Bun.password.hash(body.password);
-			}
-
-			// 更新用户信息
-			await db.update(users).set(updateData).where(eq(users.id, user.id));
 
 			return {
-				success: true,
-				message: '资料更新成功',
-				user: {
-					id: user.id,
-					name: body.username || user.name,
-				},
+				success: result.success,
+				message: result.message,
+				user: result.user,
 			};
 		},
 		{

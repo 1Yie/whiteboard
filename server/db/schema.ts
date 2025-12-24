@@ -244,3 +244,23 @@ export const colorClashPlayersRelations = relations(
 		}),
 	})
 );
+
+// 全局通知表
+export const notifications = sqliteTable('notifications', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	userId: text('user_id').notNull(),
+	title: text('title').notNull(),
+	content: text('content').notNull(),
+	type: text('type', { enum: ['info', 'success', 'warning', 'error'] }).default(
+		'info'
+	),
+	category: text('category', {
+		enum: ['system', 'board', 'guess_draw', 'color_clash'],
+	}).default('system'),
+	link: text('link'),
+	metadata: text('metadata', { mode: 'json' }),
+	isRead: integer('is_read', { mode: 'boolean' }).default(false),
+	createdAt: integer('created_at', { mode: 'timestamp' }).default(
+		sql`CURRENT_TIMESTAMP`
+	),
+});

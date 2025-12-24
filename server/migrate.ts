@@ -221,6 +221,22 @@ async function migrate() {
       )
     `);
 
+		// 创建全局通知表
+		await db.run(`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        type TEXT DEFAULT 'info' CHECK(type IN ('info', 'success', 'warning', 'error')),
+        category TEXT DEFAULT 'system' CHECK(category IN ('system', 'board', 'guess_draw', 'color_clash')),
+        link TEXT,
+        metadata TEXT,
+        is_read INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
 		console.log('✅ 数据库迁移完成');
 	} catch (error) {
 		console.error('❌ 数据库迁移失败:', error);
