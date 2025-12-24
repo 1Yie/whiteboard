@@ -73,6 +73,9 @@ export function Whiteboard({ roomId: roomIdProp }: { roomId?: string }) {
 		fetchRoomName();
 	}, [roomId]);
 
+	// 防止 StrictMode 下重复请求
+	const joinRequestRef = useRef<string | null>(null);
+
 	useEffect(() => {
 		const checkRoomAccess = async () => {
 			// 先检查 sessionStorage 是否已授权
@@ -89,15 +92,23 @@ export function Whiteboard({ roomId: roomIdProp }: { roomId?: string }) {
 				return;
 			}
 
+			// 如果以及正在请求该房间，或者是重复请求，则跳过
+			if (joinRequestRef.current === roomId) return;
+			joinRequestRef.current = roomId;
+
 			try {
 				setIsChecking(true);
 				const room = await boardApi.joinRoom(roomId);
 				setRoomInfo(room);
 				setAuthorized(true);
+				// 成功后写入 storage
+				sessionStorage.setItem(`room_auth_${roomId}`, 'true');
 			} catch (error) {
 				console.error('房间访问检查失败:', error);
 				// 如果失败，可能是需要密码，显示对话框
 				setShowPasswordDialog(true);
+				// 如果失败，重置 ref 允许重试（例如用户输入密码后）
+				joinRequestRef.current = null;
 			} finally {
 				setIsChecking(false);
 			}

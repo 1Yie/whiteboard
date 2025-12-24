@@ -361,9 +361,7 @@ export function WhiteboardPage() {
 						<AlertDialogDescription>{alertMessage}</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogClose>
-							<Button>确定</Button>
-						</AlertDialogClose>
+						<AlertDialogClose render={<Button>确定</Button>} />
 					</AlertDialogFooter>
 				</AlertDialogPopup>
 			</AlertDialog>
@@ -381,9 +379,9 @@ export function WhiteboardPage() {
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogClose>
-							<Button variant="outline">取消</Button>
-						</AlertDialogClose>
+						<AlertDialogClose
+							render={<Button variant="outline">取消</Button>}
+						/>
 						<Button
 							onClick={confirmDeleteRoom}
 							variant="destructive"
@@ -421,9 +419,9 @@ export function WhiteboardPage() {
 						/>
 					</div>
 					<AlertDialogFooter>
-						<AlertDialogClose>
-							<Button variant="outline">取消</Button>
-						</AlertDialogClose>
+						<AlertDialogClose
+							render={<Button variant="outline">取消</Button>}
+						/>
 						<Button onClick={handleJoinRoom} className="ml-2">
 							加入房间
 						</Button>

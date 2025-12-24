@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
+import { useNotifications } from '@/context/notification-context';
 import { useNavigate } from 'react-router-dom';
 import { WhiteboardCanvas } from '../board-room/white-board/whiteboard-canvas';
 import { WhiteboardToolbar } from '../board-room/white-board/whiteboard-toolbar';
@@ -49,6 +50,7 @@ function FeatureCard({
 
 export function HomePage() {
 	const navigate = useNavigate();
+	const { fetchNotifications } = useNotifications();
 	const roomId = 'default-room'; // 默认演示房间
 	const canvasRef = useRef<WhiteboardCanvasHandle>(null);
 
@@ -165,11 +167,15 @@ export function HomePage() {
 			.checkAuth()
 			.then((res) => {
 				setIsLogged(res?.success || false);
+				if (res?.success) {
+					// 主动请求通知，不依赖 Context 自动轮询
+					fetchNotifications();
+				}
 			})
 			.catch(() => {
 				setIsLogged(false);
 			});
-	}, []);
+	}, [fetchNotifications]);
 
 	// 公告滚动定时器
 	useEffect(() => {
@@ -412,7 +418,7 @@ export function HomePage() {
 
 							{/* 工具栏位置 */}
 							<div className="absolute right-0 bottom-0 left-0">
-								<div className="bordershadow-lg rounded-xl backdrop-blur supports-backdrop-filter:bg-white/60">
+								<div className="rounded-xl border shadow-lg backdrop-blur supports-backdrop-filter:bg-white/60">
 									<WhiteboardToolbar
 										currentTool={tool}
 										setCurrentTool={setTool}

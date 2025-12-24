@@ -21,16 +21,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import {
-	ArrowLeft,
-	// Moon,
-	// Sun,
-	// Globe,
-	Palette,
-	User,
-	// Bell,
-	Shield,
-} from 'lucide-react';
+import { ArrowLeft, User, Shield, Settings } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
 import { SetTitle } from '@/utils/set-title';
 import { authApi } from '@/api/auth';
@@ -197,7 +188,7 @@ export function SettingsPage() {
 							<ArrowLeft className="mr-1 h-4 w-4" /> 返回大厅
 						</Button>
 						<div className="flex items-center gap-2 border-l pl-4">
-							<Palette className="h-5 w-5 text-gray-900 dark:text-gray-100" />
+							<Settings className="h-5 w-5 text-gray-900 dark:text-gray-100" />
 							<h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">
 								设置
 							</h1>

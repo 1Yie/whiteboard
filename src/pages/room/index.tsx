@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useNotifications } from '@/context/notification-context';
 import {
 	Card,
 	CardContent,
@@ -18,6 +20,7 @@ import {
 	User,
 } from 'lucide-react';
 import { useAuth } from '../../context/auth-context';
+import { NotificationCenter } from '@/components/notification-center';
 
 type RoomType = 'whiteboard' | 'guess-draw' | 'color-clash';
 
@@ -141,7 +144,7 @@ function RoomCard({
 				>
 					<span className="relative z-10">{config.buttonText}</span>
 					{/* 扫光动画 */}
-					<div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+					<div className="absolute inset-0 -translate-x-full bg-linear-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
 				</Button>
 			</CardContent>
 		</Card>
@@ -151,6 +154,19 @@ function RoomCard({
 export function RoomPage() {
 	const navigate = useNavigate();
 	const { user, logout } = useAuth();
+	const { fetchNotifications } = useNotifications();
+
+	useEffect(() => {
+		//Initial fetch
+		fetchNotifications();
+
+		// Poll every 30 seconds
+		const intervalId = setInterval(() => {
+			fetchNotifications();
+		}, 30000);
+
+		return () => clearInterval(intervalId);
+	}, [fetchNotifications]);
 
 	const handleSettings = () => {
 		navigate('/settings');
@@ -205,6 +221,11 @@ export function RoomPage() {
 						)}
 
 						<div className="flex items-center gap-1">
+							<NotificationCenter
+								size="sm"
+								className="bg-gray-100 px-2 py-1 text-gray-600 hover:bg-gray-200 dark:text-gray-400"
+								iconClassName="h-4 w-4 text-gray-600 dark:text-gray-400"
+							/>
 							<Button
 								variant="ghost"
 								size="sm"
