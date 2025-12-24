@@ -22,10 +22,11 @@ import {
 	Trash2,
 	ShieldCheck,
 	Calendar,
+	Search,
+	Loader2,
 } from 'lucide-react';
 import { BoardStats } from './board-stats';
 
-// --- 背景装饰组件 (同步 HomePage 风格) ---
 function BackgroundDecor() {
 	return (
 		<div className="fixed inset-0 -z-10 overflow-hidden">
@@ -60,6 +61,8 @@ export function WhiteboardPage() {
 	const [isJoinDialogOpen, setIsJoinDialogOpen] = useState(false);
 	const [joinRoomId, setJoinRoomId] = useState<string>('');
 	const [joinPassword, setJoinPassword] = useState('');
+	const [searchId, setSearchId] = useState('');
+	const [isSearching, setIsSearching] = useState(false);
 
 	const [userStats, setUserStats] = useState({
 		totalStrokes: 0,
@@ -103,6 +106,37 @@ export function WhiteboardPage() {
 			navigate(`/room/whiteboard/${joinRoomId}`);
 		} catch (error) {
 			setAlertMessage(error instanceof Error ? error.message : '加入房间失败');
+			setIsAlertOpen(true);
+		}
+	};
+
+	const handleDirectJoin = async () => {
+		if (!searchId.trim()) return;
+		setIsSearching(true);
+
+		// 1. 尝试先在本地列表查找
+		const existingRoom = rooms.find((r) => r.id === searchId.trim());
+		if (existingRoom) {
+			setIsSearching(false);
+			handleEnterRoom(existingRoom.id);
+			return;
+		}
+
+		// 2. 如果本地未找到，调用接口获取房间信息以检查是否存在及是否加密
+		try {
+			const room = await boardApi.getRoom(searchId.trim());
+			setIsSearching(false);
+
+			if (room.isPrivate) {
+				setJoinRoomId(room.id);
+				setIsJoinDialogOpen(true);
+			} else {
+				// 非加密房间直接跳转
+				navigate(`/room/whiteboard/${room.id}`);
+			}
+		} catch {
+			setIsSearching(false);
+			setAlertMessage('未找到该房间，请检查房间 ID 是否正确');
 			setIsAlertOpen(true);
 		}
 	};
@@ -215,6 +249,32 @@ export function WhiteboardPage() {
 									</span>
 								)}
 							</h3>
+
+							<div className="flex w-full max-w-xs items-center gap-2 rounded-xl border border-zinc-200 bg-white p-1 px-1.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+								<div className="relative flex-1">
+									<Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+									<Input
+										placeholder="输入房间 ID 加入..."
+										value={searchId}
+										onChange={(e) => setSearchId(e.target.value)}
+										onKeyDown={(e) => e.key === 'Enter' && handleDirectJoin()}
+										className="border-none bg-transparent pl-9 shadow-none focus-visible:ring-0"
+									/>
+								</div>
+								<Button
+									variant="secondary"
+									size="sm"
+									disabled={!searchId.trim() || isSearching}
+									onClick={handleDirectJoin}
+									className="h-8 rounded-lg"
+								>
+									{isSearching ? (
+										<Loader2 className="h-4 w-4 animate-spin" />
+									) : (
+										'加入'
+									)}
+								</Button>
+							</div>
 						</div>
 
 						{loading ? (

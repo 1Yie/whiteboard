@@ -286,7 +286,7 @@ export function GuessDrawRoom() {
 						<div className="mt-2 flex items-center gap-2 text-sm font-bold tracking-widest text-zinc-500 uppercase">
 							<span>创意竞技场</span>
 							<span className="h-1 w-1 rounded-full bg-zinc-300" />
-							<span>在线人数: {rooms.length}</span>
+							<span>在线: {rooms.length}</span>
 						</div>
 					</div>
 
@@ -356,16 +356,23 @@ export function GuessDrawRoom() {
 												{room.name}
 											</h3>
 											<div className="mt-1 font-mono text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-												ID: {room.id}{' '}
-												{room.isPrivate && (
-													<Lock size={10} className="inline text-amber-500" />
-												)}
+												ID: {room.id}
 											</div>
 										</div>
-										<div
-											className={`shrink-0 border-2 px-2 py-1 text-[10px] font-black tracking-widest uppercase ${statusConfig.className}`}
-										>
-											{statusConfig.label}
+										<div className="flex shrink-0 flex-col items-end gap-2">
+											{room.isPrivate && (
+												<div className="flex items-center border-2 border-zinc-900 bg-zinc-200 px-2 py-1 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+													<Lock className="mr-1 h-3 w-3" />
+													<span className="text-[10px] font-black tracking-widest uppercase">
+														私有房间
+													</span>
+												</div>
+											)}
+											<div
+												className={`flex items-center justify-center border-2 px-2 py-1 text-[10px] font-black tracking-widest uppercase ${statusConfig.className}`}
+											>
+												{statusConfig.label}
+											</div>
 										</div>
 									</div>
 
