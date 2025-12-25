@@ -26,6 +26,14 @@ import {
 } from 'lucide-react';
 
 import { ChatDialog } from '@/components/chat-dialog';
+import {
+	AlertDialog,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface FriendsPopoverProps {
 	className?: string;
@@ -74,6 +82,8 @@ export function FriendsPopover({
 		id: string;
 		username: string;
 	} | null>(null);
+	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+	const [friendToDelete, setFriendToDelete] = useState<Friend | null>(null);
 
 	const handleSearch = async () => {
 		if (!searchQuery.trim()) return;
@@ -355,7 +365,10 @@ export function FriendsPopover({
 													<Button
 														size="sm"
 														variant="ghost"
-														onClick={() => removeFriend(friend.friendId)}
+														onClick={() => {
+															setFriendToDelete(friend);
+															setDeleteDialogOpen(true);
+														}}
 														disabled={isLoading}
 														className="h-6 w-6 p-0 hover:bg-red-100 hover:text-red-600"
 														title="删除好友"
@@ -381,6 +394,37 @@ export function FriendsPopover({
 					friendUsername={selectedFriend.username}
 				/>
 			)}
+			{/* 删除好友确认对话框 */}
+			<AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>确认删除好友</AlertDialogTitle>
+						<AlertDialogDescription>
+							确定要删除好友 {friendToDelete?.friendUsername || '未知用户'}{' '}
+							吗？此操作无法撤销。
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<Button
+							variant="outline"
+							onClick={() => setDeleteDialogOpen(false)}
+						>
+							取消
+						</Button>
+						<Button
+							variant="destructive"
+							onClick={() => {
+								if (friendToDelete) {
+									removeFriend(friendToDelete.friendId);
+								}
+								setDeleteDialogOpen(false);
+							}}
+						>
+							删除
+						</Button>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</Popover>
 	);
 }
