@@ -61,10 +61,9 @@ export const optionalAuth = (app: Elysia) =>
 	app.use(jwtAccess).derive(async ({ jwt, cookie }) => {
 		const token = cookie.auth?.value;
 
-		// 这里的 guestUser 也要包含 token 字段，设为 undefined 或 null
 		const guestUser = () => ({
 			user: { id: `guest-${crypto.randomUUID()}`, name: 'Guest' },
-			token: undefined, // 补上这一行
+			token: undefined,
 		});
 
 		if (!token) return guestUser();

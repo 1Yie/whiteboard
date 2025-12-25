@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/auth-context';
 import { NotificationCenter } from '@/components/notification-center';
+import { FriendsPopover } from '@/components/friends-popover';
 
 type RoomType = 'whiteboard' | 'guess-draw' | 'color-clash';
 
@@ -221,6 +222,11 @@ export function RoomPage() {
 						)}
 
 						<div className="flex items-center gap-1">
+							<FriendsPopover
+								size="sm"
+								className="bg-gray-100 px-2 py-1 text-gray-600 hover:bg-gray-200 dark:text-gray-400"
+								iconClassName="h-4 w-4 text-gray-600 dark:text-gray-400"
+							/>
 							<NotificationCenter
 								size="sm"
 								className="bg-gray-100 px-2 py-1 text-gray-600 hover:bg-gray-200 dark:text-gray-400"

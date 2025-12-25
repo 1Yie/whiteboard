@@ -222,18 +222,68 @@ async function migrate() {
     `);
 
 		// 创建全局通知表
+		await db.run(`DROP TABLE IF EXISTS notifications`);
 		await db.run(`
-      CREATE TABLE IF NOT EXISTS notifications (
+      CREATE TABLE notifications (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id TEXT NOT NULL,
         title TEXT NOT NULL,
         content TEXT NOT NULL,
         type TEXT DEFAULT 'info' CHECK(type IN ('info', 'success', 'warning', 'error')),
-        category TEXT DEFAULT 'system' CHECK(category IN ('system', 'board', 'guess_draw', 'color_clash')),
+        category TEXT DEFAULT 'system' CHECK(category IN ('system', 'board', 'guess_draw', 'color_clash', 'friend_request')),
         link TEXT,
         metadata TEXT,
         is_read INTEGER DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+		// 创建好友关系表
+		await db.run(`DROP TABLE IF EXISTS friends`);
+		await db.run(`
+      CREATE TABLE friends (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        friend_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'accepted', 'blocked')),
+        created_at INTEGER DEFAULT (strftime('%s', 'now') * 1000),
+        UNIQUE(user_id, friend_id)
+      )
+    `);
+
+		// 创建聊天消息表
+		await db.run(`
+      CREATE TABLE IF NOT EXISTS messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sender_id TEXT NOT NULL,
+        receiver_id TEXT,
+        room_id TEXT,
+        content TEXT NOT NULL,
+        type TEXT DEFAULT 'text' CHECK(type IN ('text', 'image', 'system')),
+        is_read INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+		// 创建聊天房间表
+		await db.run(`
+      CREATE TABLE IF NOT EXISTS chat_rooms (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        is_private INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+		// 创建聊天房间成员表
+		await db.run(`
+      CREATE TABLE IF NOT EXISTS chat_room_members (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        room_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (room_id) REFERENCES chat_rooms(id) ON DELETE CASCADE
       )
     `);
 

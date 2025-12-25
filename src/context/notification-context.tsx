@@ -18,7 +18,8 @@ export type NotificationCategory =
 	| 'system'
 	| 'board'
 	| 'guess_draw'
-	| 'color_clash';
+	| 'color_clash'
+	| 'friend_request';
 
 export interface Notification {
 	id: number;

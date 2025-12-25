@@ -7,7 +7,8 @@ export type NotificationCategory =
 	| 'system'
 	| 'board'
 	| 'guess_draw'
-	| 'color_clash';
+	| 'color_clash'
+	| 'friend_request';
 
 // Storage for user WebSocket connections (supports multiple devices/tabs)
 const userConnections = new Map<string, Set<WebSocket>>();

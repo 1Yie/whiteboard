@@ -146,46 +146,6 @@ export const userStats = sqliteTable('user_stats', {
 	),
 });
 
-export const boardRoomsRelations = relations(boardRooms, ({ many }) => ({
-	strokes: many(strokes),
-}));
-
-export const strokesRelations = relations(strokes, ({ one }) => ({
-	room: one(boardRooms, {
-		fields: [strokes.roomId],
-		references: [boardRooms.id],
-	}),
-}));
-
-// 你猜我画游戏关系
-export const guessDrawRoomsRelations = relations(
-	guessDrawRooms,
-	({ many }) => ({
-		players: many(guessDrawPlayers),
-		usedWords: many(guessDrawUsedWords),
-	})
-);
-
-export const guessDrawPlayersRelations = relations(
-	guessDrawPlayers,
-	({ one }) => ({
-		room: one(guessDrawRooms, {
-			fields: [guessDrawPlayers.roomId],
-			references: [guessDrawRooms.id],
-		}),
-	})
-);
-
-export const guessDrawUsedWordsRelations = relations(
-	guessDrawUsedWords,
-	({ one }) => ({
-		room: one(guessDrawRooms, {
-			fields: [guessDrawUsedWords.roomId],
-			references: [guessDrawRooms.id],
-		}),
-	})
-);
-
 // 颜色对抗游戏房间表
 export const colorClashRooms = sqliteTable('color_clash_rooms', {
 	id: text('id').primaryKey(),
@@ -226,25 +186,6 @@ export const colorClashPlayers = sqliteTable('color_clash_players', {
 	),
 });
 
-// 颜色对抗游戏房间关系
-export const colorClashRoomsRelations = relations(
-	colorClashRooms,
-	({ many }) => ({
-		players: many(colorClashPlayers),
-	})
-);
-
-// 颜色对抗游戏玩家关系
-export const colorClashPlayersRelations = relations(
-	colorClashPlayers,
-	({ one }) => ({
-		room: one(colorClashRooms, {
-			fields: [colorClashPlayers.roomId],
-			references: [colorClashRooms.id],
-		}),
-	})
-);
-
 // 全局通知表
 export const notifications = sqliteTable('notifications', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
@@ -264,3 +205,159 @@ export const notifications = sqliteTable('notifications', {
 		sql`CURRENT_TIMESTAMP`
 	),
 });
+
+// 好友关系表
+export const friends = sqliteTable(
+	'friends',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: text('user_id').notNull(),
+		friendId: text('friend_id').notNull(),
+		status: text('status', { enum: ['pending', 'accepted', 'blocked'] })
+			.notNull()
+			.default('pending'),
+		createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+	},
+	(table) => [
+		uniqueIndex('friends_user_friend_unique').on(table.userId, table.friendId),
+	]
+);
+
+// 聊天消息表
+export const messages = sqliteTable('messages', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	senderId: text('sender_id').notNull(),
+	receiverId: text('receiver_id'), // 私聊时为接收者ID，群聊时为null
+	roomId: text('room_id'), // 群聊时为房间ID，私聊时为null
+	content: text('content').notNull(),
+	type: text('type', { enum: ['text', 'image', 'system'] }).default('text'),
+	isRead: integer('is_read', { mode: 'boolean' }).default(false),
+	createdAt: integer('created_at', { mode: 'timestamp' }).default(
+		sql`CURRENT_TIMESTAMP`
+	),
+});
+
+// 聊天房间表（用于群聊）
+export const chatRooms = sqliteTable('chat_rooms', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	ownerId: text('owner_id').notNull(),
+	isPrivate: integer('is_private', { mode: 'boolean' }).default(false),
+	createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(
+		() => new Date()
+	),
+});
+
+// 聊天房间成员表
+export const chatRoomMembers = sqliteTable('chat_room_members', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	roomId: text('room_id')
+		.notNull()
+		.references(() => chatRooms.id, { onDelete: 'cascade' }),
+	userId: text('user_id').notNull(),
+	joinedAt: integer('joined_at', { mode: 'timestamp' }).default(
+		sql`CURRENT_TIMESTAMP`
+	),
+});
+
+// Relations
+
+export const boardRoomsRelations = relations(boardRooms, ({ many }) => ({
+	strokes: many(strokes),
+}));
+
+export const strokesRelations = relations(strokes, ({ one }) => ({
+	room: one(boardRooms, {
+		fields: [strokes.roomId],
+		references: [boardRooms.id],
+	}),
+}));
+
+// 你猜我画游戏关系
+export const guessDrawRoomsRelations = relations(
+	guessDrawRooms,
+	({ many }) => ({
+		players: many(guessDrawPlayers),
+		usedWords: many(guessDrawUsedWords),
+	})
+);
+
+export const guessDrawPlayersRelations = relations(
+	guessDrawPlayers,
+	({ one }) => ({
+		room: one(guessDrawRooms, {
+			fields: [guessDrawPlayers.roomId],
+			references: [guessDrawRooms.id],
+		}),
+	})
+);
+
+export const guessDrawUsedWordsRelations = relations(
+	guessDrawUsedWords,
+	({ one }) => ({
+		room: one(guessDrawRooms, {
+			fields: [guessDrawUsedWords.roomId],
+			references: [guessDrawRooms.id],
+		}),
+	})
+);
+
+// 颜色对抗游戏房间关系
+export const colorClashRoomsRelations = relations(
+	colorClashRooms,
+	({ many }) => ({
+		players: many(colorClashPlayers),
+	})
+);
+
+// 聊天房间关系
+export const chatRoomsRelations = relations(chatRooms, ({ many, one }) => ({
+	members: many(chatRoomMembers),
+	messages: many(messages),
+	owner: one(users, {
+		fields: [chatRooms.ownerId],
+		references: [users.id],
+	}),
+}));
+
+export const chatRoomMembersRelations = relations(
+	chatRoomMembers,
+	({ one }) => ({
+		room: one(chatRooms, {
+			fields: [chatRoomMembers.roomId],
+			references: [chatRooms.id],
+		}),
+		user: one(users, {
+			fields: [chatRoomMembers.userId],
+			references: [users.id],
+		}),
+	})
+);
+
+// 消息关系
+export const messagesRelations = relations(messages, ({ one }) => ({
+	sender: one(users, {
+		fields: [messages.senderId],
+		references: [users.id],
+	}),
+	receiver: one(users, {
+		fields: [messages.receiverId],
+		references: [users.id],
+	}),
+	room: one(chatRooms, {
+		fields: [messages.roomId],
+		references: [chatRooms.id],
+	}),
+}));
+
+// 好友关系
+export const friendsRelations = relations(friends, ({ one }) => ({
+	user: one(users, {
+		fields: [friends.userId],
+		references: [users.id],
+	}),
+	friend: one(users, {
+		fields: [friends.friendId],
+		references: [users.id],
+	}),
+}));

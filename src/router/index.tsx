@@ -1,6 +1,8 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from '../layout/app-layout';
 import { AuthProvider } from '../context/auth-context';
+import { FriendProvider } from '../context/friend-context';
+import { ChatProvider } from '../context/chat-context';
 import { RequireAuth, AnonymousOnly } from '../components/router/auth-guard';
 import { Whiteboard } from '../pages/board-room/white-board';
 import { Login } from '../pages/auth/login';
@@ -28,8 +30,12 @@ export const router = createBrowserRouter([
 		path: '/',
 		element: (
 			<AuthProvider>
-				<SetTitle title="Infinite Brain - 释放你的创造力" />
-				<HomePage />
+				<FriendProvider>
+					<ChatProvider>
+						<SetTitle title="Infinite Brain - 释放你的创造力" />
+						<HomePage />
+					</ChatProvider>
+				</FriendProvider>
 			</AuthProvider>
 		),
 	},
@@ -38,9 +44,13 @@ export const router = createBrowserRouter([
 		path: '/',
 		element: (
 			<AuthProvider>
-				<RequireAuth>
-					<AppLayout />
-				</RequireAuth>
+				<FriendProvider>
+					<ChatProvider>
+						<RequireAuth>
+							<AppLayout />
+						</RequireAuth>
+					</ChatProvider>
+				</FriendProvider>
 			</AuthProvider>
 		),
 		children: [
