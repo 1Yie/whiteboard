@@ -11,7 +11,7 @@ export const chatService = {
 	/**
 	 * Register a user's WebSocket connection for chat
 	 */
-	registerConnection: (userId: string, ws: WebSocket) => {
+	registerConnection: (userId: string, ws: any) => {
 		console.log(`Registering connection for user ${userId}`);
 		if (!chatConnections.has(userId)) {
 			chatConnections.set(userId, new Set());
@@ -25,7 +25,7 @@ export const chatService = {
 	/**
 	 * Remove a user's WebSocket connection for chat
 	 */
-	removeConnection: (userId: string, ws?: WebSocket) => {
+	removeConnection: (userId: string, ws?: any) => {
 		const connections = chatConnections.get(userId);
 		if (connections && ws) {
 			connections.delete(ws);

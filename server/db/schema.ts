@@ -196,7 +196,7 @@ export const notifications = sqliteTable('notifications', {
 		'info'
 	),
 	category: text('category', {
-		enum: ['system', 'board', 'guess_draw', 'color_clash'],
+		enum: ['system', 'board', 'guess_draw', 'color_clash', 'friend_request'],
 	}).default('system'),
 	link: text('link'),
 	metadata: text('metadata', { mode: 'json' }),

@@ -120,7 +120,7 @@ export interface Friend {
 	friendId: string;
 	status: 'pending' | 'accepted' | 'blocked';
 	createdAt: Date;
-	friendUsername: string;
+	friendUsername: string | null;
 }
 
 export interface FriendRequest {
@@ -129,13 +129,13 @@ export interface FriendRequest {
 	friendId: string;
 	status: string;
 	createdAt: Date;
-	requesterUsername: string;
+	requesterUsername: string | null;
 }
 
 export interface User {
 	id: number;
 	username: string;
-	status?: 'none' | 'pending' | 'accepted' | 'blocked';
+	status?: string;
 }
 
 export interface Message {

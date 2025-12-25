@@ -6,7 +6,7 @@ import {
 	useRef,
 	type ReactNode,
 } from 'react';
-import { friendWsApi } from '../api/ws/friends';
+import { friendWsApi, type FriendSocket } from '../api/ws/friends';
 import {
 	friendApi,
 	type Friend,
@@ -15,6 +15,22 @@ import {
 } from '../api/friends-chat';
 import { useAuth } from './auth-context';
 import { toast } from 'sonner';
+
+type FriendWsMessage =
+	| {
+			type: 'friends-data';
+			friends: Friend[];
+			requests: FriendRequest[];
+	  }
+	| {
+			type: 'operation-result';
+			success: boolean;
+			message?: string;
+	  }
+	| {
+			type: 'error';
+			message?: string;
+	  };
 
 interface FriendContextType {
 	friends: Friend[];
@@ -37,8 +53,8 @@ export function FriendProvider({ children }: { children: ReactNode }) {
 	const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
 	const [isConnected, setIsConnected] = useState(false);
-	const socketRef = useRef<ReturnType<typeof friendWsApi.connect> | null>(null);
-	const pendingActions = useRef<((socket: any) => void)[]>([]);
+	const socketRef = useRef<FriendSocket | null>(null);
+	const pendingActions = useRef<((socket: FriendSocket) => void)[]>([]);
 
 	console.log(
 		'[FriendProvider] Rendered with isLogged:',
@@ -103,16 +119,18 @@ export function FriendProvider({ children }: { children: ReactNode }) {
 
 					console.log('[FriendProvider] Received WS message:', message);
 
-					if (message.type === 'friends-data') {
+					const msg = message as FriendWsMessage;
+
+					if (msg.type === 'friends-data') {
 						// 处理好友和请求数据
-						const friendsWithDates = (message.friends || []).map(
-							(friend: any) => ({
+						const friendsWithDates = (msg.friends || []).map(
+							(friend: Friend) => ({
 								...friend,
 								createdAt: new Date(friend.createdAt),
 							})
 						);
-						const requestsWithDates = (message.requests || []).map(
-							(request: any) => ({
+						const requestsWithDates = (msg.requests || []).map(
+							(request: FriendRequest) => ({
 								...request,
 								createdAt: new Date(request.createdAt),
 							})
@@ -126,15 +144,15 @@ export function FriendProvider({ children }: { children: ReactNode }) {
 
 						setFriends(friendsWithDates);
 						setFriendRequests(requestsWithDates);
-					} else if (message.type === 'operation-result') {
+					} else if (msg.type === 'operation-result') {
 						// 处理操作结果
-						if (message.success) {
-							toast.success(message.message || '操作成功');
+						if (msg.success) {
+							toast.success(msg.message || '操作成功');
 						} else {
-							toast.error(message.message || '操作失败');
+							toast.error(msg.message || '操作失败');
 						}
-					} else if (message.type === 'error') {
-						toast.error(message.message || '发生错误');
+					} else if (msg.type === 'error') {
+						toast.error(msg.message || '发生错误');
 					}
 				});
 
@@ -323,9 +341,9 @@ export function FriendProvider({ children }: { children: ReactNode }) {
 			console.log('Calling searchUsers API with query:', query);
 			const response = await friendApi.searchUsers(query);
 			console.log('Raw API response:', response);
-			console.log('Response data:', response.data);
-			if (response.data && response.data.success) {
-				return response.data.users || [];
+			const data = 'data' in response ? response.data : response;
+			if (data && data.success) {
+				return data.users || [];
 			}
 			return [];
 		} catch (error) {

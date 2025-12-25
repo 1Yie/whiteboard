@@ -1,6 +1,6 @@
 import { client } from '../client';
 
-type FriendSocket = ReturnType<typeof client.api.ws.friends.subscribe>;
+export type FriendSocket = ReturnType<typeof client.api.ws.friends.subscribe>;
 type FriendClientMessage = Parameters<FriendSocket['send']>[0];
 
 export const friendWsApi = {

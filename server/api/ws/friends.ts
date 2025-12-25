@@ -181,7 +181,7 @@ async function sendRefreshToUser(userId: string) {
 
 		userConnections.forEach((ws) => {
 			try {
-				ws.send(data);
+				ws.send(data as any);
 			} catch (err) {
 				console.error('Failed to send friend data to connection:', err);
 			}

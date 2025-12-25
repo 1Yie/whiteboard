@@ -639,7 +639,7 @@ export const WhiteboardCanvas = forwardRef<
 				// 组件卸载时保存视图状态
 				saveViewState();
 			};
-		}, [redrawHistory, getViewStateKey, roomId, user]);
+		}, [redrawHistory, getViewStateKey, roomId, user, saveViewState]);
 
 		// 更新光标大小
 		useEffect(() => {
@@ -708,7 +708,7 @@ export const WhiteboardCanvas = forwardRef<
 				setIsDragging(false);
 				lastDragPointRef.current = null;
 			}
-		}, [isDrawing, isDragging, onStrokeFinished, tool, color, size]);
+		}, [isDrawing, isDragging, onStrokeFinished, tool, color, size, user]);
 
 		useEffect(() => {
 			window.addEventListener('mouseup', stopDrawing);

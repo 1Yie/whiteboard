@@ -18,7 +18,7 @@ const FriendSchema = t.Object({
 	friendId: t.String(),
 	status: t.String(),
 	createdAt: t.String(),
-	friendUsername: t.String(),
+	friendUsername: t.Union([t.String(), t.Null()]),
 });
 
 const FriendRequestSchema = t.Object({
@@ -27,7 +27,7 @@ const FriendRequestSchema = t.Object({
 	friendId: t.String(),
 	status: t.String(),
 	createdAt: t.String(),
-	requesterUsername: t.String(),
+	requesterUsername: t.Union([t.String(), t.Null()]),
 });
 
 const UserSchema = t.Object({

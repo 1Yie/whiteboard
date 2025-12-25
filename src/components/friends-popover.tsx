@@ -29,9 +29,25 @@ import { ChatDialog } from '@/components/chat-dialog';
 
 interface FriendsPopoverProps {
 	className?: string;
+	size?:
+		| 'default'
+		| 'icon'
+		| 'icon-lg'
+		| 'icon-sm'
+		| 'icon-xl'
+		| 'icon-xs'
+		| 'lg'
+		| 'sm'
+		| 'xl'
+		| 'xs';
+	iconClassName?: string;
 }
 
-export function FriendsPopover({ className }: FriendsPopoverProps) {
+export function FriendsPopover({
+	className,
+	size = 'icon',
+	iconClassName,
+}: FriendsPopoverProps) {
 	const { user } = useAuth();
 	const {
 		friends,
@@ -117,11 +133,11 @@ export function FriendsPopover({ className }: FriendsPopoverProps) {
 				render={
 					<Button
 						variant="ghost"
-						size="icon"
+						size={size}
 						className={`relative ${className}`}
 						title="好友与通知"
 					>
-						<Users className="h-5 w-5" />
+						<Users className={iconClassName || 'h-5 w-5'} />
 						{totalUnreadCount > 0 && (
 							<span className="absolute top-0 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-500 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-gray-950">
 								{totalUnreadCount > 99 ? '99+' : totalUnreadCount}
@@ -240,12 +256,13 @@ export function FriendsPopover({ className }: FriendsPopoverProps) {
 											<div className="flex items-center gap-2">
 												<Avatar className="h-6 w-6">
 													<AvatarFallback className="text-xs">
-														{request.requesterUsername[0].toUpperCase()}
+														{request.requesterUsername?.[0]?.toUpperCase() ||
+															'?'}
 													</AvatarFallback>
 												</Avatar>
 												<div>
 													<p className="text-sm font-medium">
-														{request.requesterUsername}
+														{request.requesterUsername || '未知用户'}
 													</p>
 													<p className="text-muted-foreground text-xs">
 														{new Date(request.createdAt).toLocaleDateString()}
@@ -302,12 +319,12 @@ export function FriendsPopover({ className }: FriendsPopoverProps) {
 												<div className="flex items-center gap-3">
 													<Avatar className="h-9 w-9">
 														<AvatarFallback className="text-sm">
-															{friend.friendUsername[0].toUpperCase()}
+															{friend.friendUsername?.[0]?.toUpperCase() || '?'}
 														</AvatarFallback>
 													</Avatar>
 													<div>
 														<p className="text-sm font-medium">
-															{friend.friendUsername}
+															{friend.friendUsername || '未知用户'}
 														</p>
 														<div className="flex items-center gap-1">
 															{unreadCounts.get(friend.friendId) ? (
@@ -327,7 +344,7 @@ export function FriendsPopover({ className }: FriendsPopoverProps) {
 														onClick={() =>
 															handleOpenChat(
 																friend.friendId,
-																friend.friendUsername
+																friend.friendUsername || '未知用户'
 															)
 														}
 														className="h-6 w-6 p-0 hover:bg-blue-100 hover:text-blue-600"

@@ -38,7 +38,7 @@ export const chatWsRoute = new Elysia({ prefix: '/ws' }).use(auth).ws('/chat', {
 						})
 					);
 			}
-		} catch (error) {
+		} catch {
 			ws.send(
 				JSON.stringify({
 					type: 'error',
