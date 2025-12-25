@@ -424,4 +424,357 @@ export const guessDrawApiService = {
 			status: 200,
 		};
 	},
+
+	/**
+	 * Start game
+	 */
+	async startGame(roomId: string, userId: string) {
+		const gameState = await this.getGameState(roomId);
+
+		if (!gameState) {
+			return { success: false, message: '房间不存在', status: 404 };
+		}
+
+		// 获取房间信息以检查房主
+		const room = await db
+			.select()
+			.from(guessDrawRooms)
+			.where(eq(guessDrawRooms.id, roomId))
+			.limit(1);
+
+		if (room.length === 0 || room[0]!.ownerId !== userId) {
+			return { success: false, message: '只有房主才能开始游戏', status: 403 };
+		}
+
+		// 检查是否有足够玩家
+		if (gameState.players.length < 2) {
+			return {
+				success: false,
+				message: '需要至少2名玩家才能开始游戏',
+				status: 400,
+			};
+		}
+
+		// 重置游戏状态
+		gameState.isActive = true;
+		gameState.currentRound = 1;
+		gameState.usedWords = [];
+
+		// 随机选择第一个画者
+		const randomIndex = Math.floor(Math.random() * gameState.players.length);
+		const firstDrawer = gameState.players[randomIndex];
+		if (!firstDrawer) {
+			return { success: false, message: '无法选择画者，请重试', status: 500 };
+		}
+		gameState.currentDrawer = firstDrawer.userId;
+		firstDrawer.isDrawing = true;
+
+		// 随机选择一个词
+		const WORD_LIBRARY = (await import('../types')).WORD_LIBRARY;
+		const availableWords = WORD_LIBRARY.filter(
+			(wordEntry) => !gameState.usedWords.includes(wordEntry.word)
+		);
+		const randomWordEntry =
+			availableWords[Math.floor(Math.random() * availableWords.length)] ||
+			WORD_LIBRARY[0];
+		if (!randomWordEntry) {
+			return { success: false, message: '无法选择词语，请重试', status: 500 };
+		}
+		const randomWord = randomWordEntry.word;
+		gameState.currentWord = randomWord;
+		gameState.usedWords.push(randomWord);
+
+		// 生成提示（根据词长度智能隐藏）
+		const generateHint = (word: string): string => {
+			if (word.length === 0) return '';
+			if (word.length === 1) return '_'; // 单字词完全隐藏
+			if (word.length === 2) return word[0] + '_'; // 两字词只显示首字
+			if (word.length === 3) return word[0] + '__'; // 三字词只显示首字
+			if (word.length <= 5)
+				return word[0] + '_'.repeat(word.length - 2) + word[word.length - 1]; // 4-5字词显示首尾
+			// 6字以上：显示首字、末字，中间每隔一个显示一个
+			const hint = word.split('').map((char, index) => {
+				if (index === 0 || index === word.length - 1) return char;
+				if (index % 2 === 1) return char;
+				return '_';
+			});
+			return hint.join('');
+		};
+
+		gameState.wordHint = generateHint(randomWord);
+		gameState.roundStartTime = Date.now();
+
+		// 更新数据库
+		await this.updateGameState(roomId, gameState);
+
+		return {
+			success: true,
+			message: '游戏已开始',
+			data: {
+				roomId,
+				gameState,
+			},
+			status: 200,
+		};
+	},
+
+	/**
+	 * Submit guess
+	 */
+	async submitGuess(roomId: string, userId: string, guess: string) {
+		const gameState = await this.getGameState(roomId);
+
+		if (!gameState) {
+			return { success: false, message: '房间不存在', status: 404 };
+		}
+
+		if (!gameState.isActive || !gameState.currentWord) {
+			return {
+				success: false,
+				message: '游戏未进行中或当前没有可猜测的词',
+				status: 400,
+			};
+		}
+
+		const player = gameState.players.find((p) => p.userId === userId);
+
+		if (!player) {
+			return { success: false, message: '您不在游戏中', status: 400 };
+		}
+
+		if (player.isDrawing) {
+			return { success: false, message: '画者不能猜词', status: 400 };
+		}
+
+		if (player.hasGuessed) {
+			return { success: false, message: '您已经猜过了', status: 400 };
+		}
+
+		const isCorrect =
+			guess.trim().toLowerCase() === gameState.currentWord!.toLowerCase();
+
+		if (isCorrect) {
+			player.hasGuessed = true;
+			// 计算得分（基于剩余时间）
+			const elapsed = (Date.now() - (gameState.roundStartTime || 0)) / 1000;
+			const timeBonus = Math.max(0, gameState.roundTimeLimit - elapsed);
+			player.score += Math.floor(100 + timeBonus * 2);
+
+			// 保存更新后的游戏状态到数据库
+			await this.updateGameState(roomId, gameState);
+
+			// 检查是否所有玩家都猜对了
+			const allGuessed = gameState.players
+				.filter((p) => !p.isDrawing)
+				.every((p) => p.hasGuessed);
+
+			if (allGuessed) {
+				// 所有玩家都猜对了，准备下一轮
+				gameState.currentRound++;
+				if (gameState.currentRound > gameState.totalRounds) {
+					// 游戏结束
+					gameState.isActive = false;
+					await this.updateGameState(roomId, gameState);
+					return {
+						success: true,
+						message: '游戏结束',
+						data: {
+							roomId,
+							gameState,
+							gameOver: true,
+						},
+						status: 200,
+					};
+				} else {
+					// 准备下一轮
+					// 选择下一个画者
+					const drawerIndex = gameState.players.findIndex((p) => p.isDrawing);
+					if (drawerIndex === -1) {
+						return {
+							success: false,
+							message: '找不到当前画者，请重试',
+							status: 500,
+						};
+					}
+					const nextDrawerIndex = (drawerIndex + 1) % gameState.players.length;
+
+					// 重置玩家状态
+					gameState.players.forEach((p) => {
+						p.hasGuessed = false;
+						p.isDrawing = false;
+					});
+
+					const nextDrawer = gameState.players[nextDrawerIndex];
+					if (!nextDrawer) {
+						return {
+							success: false,
+							message: '无法选择下一个画者，请重试',
+							status: 500,
+						};
+					}
+					nextDrawer.isDrawing = true;
+					gameState.currentDrawer = nextDrawer.userId;
+
+					// 选择新词
+					const WORD_LIBRARY = (await import('../types')).WORD_LIBRARY;
+					const availableWords = WORD_LIBRARY.filter(
+						(wordEntry) => !gameState.usedWords.includes(wordEntry.word)
+					);
+					const newWordEntry =
+						availableWords[Math.floor(Math.random() * availableWords.length)] ||
+						WORD_LIBRARY[0];
+					if (!newWordEntry) {
+						return {
+							success: false,
+							message: '无法选择新词语，请重试',
+							status: 500,
+						};
+					}
+					const newWord = newWordEntry.word;
+					gameState.currentWord = newWord;
+					gameState.usedWords.push(newWord);
+
+					// 生成提示
+					const generateHint2 = (word: string): string => {
+						if (word.length === 0) return '';
+						if (word.length === 1) return '_';
+						if (word.length === 2) return word[0] + '_';
+						if (word.length === 3) return word[0] + '__';
+						if (word.length <= 5)
+							return (
+								word[0] + '_'.repeat(word.length - 2) + word[word.length - 1]
+							);
+						const hint = word.split('').map((char, index) => {
+							if (index === 0 || index === word.length - 1) return char;
+							if (index % 2 === 1) return char;
+							return '_';
+						});
+						return hint.join('');
+					};
+
+					gameState.wordHint = generateHint2(newWord);
+					gameState.roundStartTime = Date.now();
+
+					// 保存下一轮的游戏状态
+					await this.updateGameState(roomId, gameState);
+					return {
+						success: true,
+						message: '恭喜猜对！准备下一轮',
+						data: {
+							roomId,
+							gameState,
+							correct: true,
+							nextRound: true,
+						},
+						status: 200,
+					};
+				}
+			}
+
+			return {
+				success: true,
+				message: '恭喜猜对！',
+				data: {
+					roomId,
+					gameState,
+					correct: true,
+				},
+				status: 200,
+			};
+		} else {
+			return {
+				success: true,
+				message: '猜错了，请再试一次',
+				data: {
+					roomId,
+					gameState,
+					correct: false,
+				},
+				status: 200,
+			};
+		}
+	},
+
+	/**
+	 * Get current word
+	 */
+	async getCurrentWord(roomId: string, userId: string) {
+		const gameState = await this.getGameState(roomId);
+
+		if (!gameState) {
+			return { success: false, message: '房间不存在', status: 404 };
+		}
+
+		const isDrawer = gameState.currentDrawer === userId;
+
+		return {
+			success: true,
+			data: {
+				roomId,
+				word: isDrawer ? gameState.currentWord : null,
+				hint: gameState.wordHint,
+				isDrawer,
+			},
+			status: 200,
+		};
+	},
+
+	/**
+	 * Submit drawing
+	 */
+	async submitDrawing(roomId: string, userId: string) {
+		const gameState = await this.getGameState(roomId);
+
+		if (!gameState) {
+			return { success: false, message: '房间不存在', status: 404 };
+		}
+
+		// 只有画者才能提交绘画数据
+		if (gameState.currentDrawer !== userId) {
+			return { success: false, message: '只有画者才能绘画', status: 403 };
+		}
+
+		// 这里可以添加将绘画数据保存到数据库或广播给其他玩家的逻辑
+		// 目前只是简单返回成功
+
+		return {
+			success: true,
+			message: '绘画数据已提交',
+			status: 200,
+		};
+	},
+
+	/**
+	 * End game
+	 */
+	async endGame(roomId: string) {
+		const gameState = await this.getGameState(roomId);
+
+		if (!gameState) {
+			return { success: false, message: '房间不存在', status: 404 };
+		}
+
+		gameState.isActive = false;
+
+		// 更新数据库
+		await this.updateGameState(roomId, gameState);
+
+		// 按分数排序
+		const sortedPlayers = [...gameState.players].sort(
+			(a, b) => b.score - a.score
+		);
+		const winner = sortedPlayers.length > 0 ? sortedPlayers[0] : null;
+
+		return {
+			success: true,
+			message: '游戏已结束',
+			data: {
+				roomId,
+				gameState,
+				finalScores: sortedPlayers,
+				winner,
+			},
+			status: 200,
+		};
+	},
 };

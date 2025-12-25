@@ -115,7 +115,12 @@ export function GuessDrawRoom() {
 		try {
 			const response = await guessDrawApi.joinRoom(room.id);
 
-			if (response.data && response.data.success && response.data.data) {
+			if (
+				response.data &&
+				response.data.success &&
+				'data' in response.data &&
+				response.data.data
+			) {
 				navigate(`/room/guess-draw/${response.data.data.roomId}`);
 			} else if (response.error) {
 				console.log('Join Error:', response.error.value);
@@ -143,7 +148,12 @@ export function GuessDrawRoom() {
 
 		try {
 			const response = await guessDrawApi.joinRoom(searchId.trim());
-			if (response.data && response.data.success && response.data.data) {
+			if (
+				response.data &&
+				response.data.success &&
+				'data' in response.data &&
+				response.data.data
+			) {
 				navigate(`/room/guess-draw/${response.data.data.roomId}`);
 			} else if (response.error) {
 				console.error('Join Error:', response.error.value);
@@ -171,7 +181,12 @@ export function GuessDrawRoom() {
 				password.trim()
 			);
 
-			if (response.data && response.data.success && response.data.data) {
+			if (
+				response.data &&
+				response.data.success &&
+				'data' in response.data &&
+				response.data.data
+			) {
 				navigate(`/room/guess-draw/${response.data.data.roomId}`);
 			} else if (response.error) {
 				console.error('Join Error:', response.error.value);

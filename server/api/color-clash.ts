@@ -21,7 +21,7 @@ export const colorClashRoutes = new Elysia({ prefix: '/color-clash' })
 				canvasHeight,
 				isPrivate,
 				password,
-			} = body.json || body;
+			} = body;
 
 			return await colorClashService.createRoom(
 				user.id.toString(),

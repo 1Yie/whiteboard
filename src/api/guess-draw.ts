@@ -4,7 +4,7 @@ import { client } from './client';
 type DrawEndpointBody = Parameters<
 	ReturnType<(typeof client.api)['guess-draw']>['draw']['post']
 >[0];
-type StrokeData = DrawEndpointBody['stroke'];
+type StrokeData = DrawEndpointBody['strokes'];
 
 // 游戏状态类型定义
 export interface GameState {
@@ -235,11 +235,11 @@ export const guessDrawApi = {
 	/**
 	 * 提交绘画数据
 	 * @param roomId 房间ID
-	 * @param stroke 绘画数据
+	 * @param strokes 绘画数据数组
 	 */
 	submitDrawing: async (
 		roomId: string,
-		stroke: StrokeData
+		strokes: StrokeData
 	): Promise<{
 		success: boolean;
 		message?: string;
@@ -247,7 +247,7 @@ export const guessDrawApi = {
 		const { data, error } = await client.api['guess-draw']({
 			roomId,
 		}).draw.post({
-			stroke,
+			strokes: strokes as DrawEndpointBody['strokes'],
 		});
 
 		if (error) {

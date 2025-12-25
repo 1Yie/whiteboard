@@ -118,6 +118,7 @@ export const colorClashService = {
 		try {
 			const roomId = await generateRoomId();
 
+			// 创建房间
 			const [room] = await db
 				.insert(colorClashRooms)
 				.values({
@@ -138,12 +139,12 @@ export const colorClashService = {
 			await notificationService.send(
 				userId,
 				'房间创建成功',
-				`您成功创建了房间: ${name}`,
+				`'房间创建成功', "${name}" 已创建`,
 				{
 					type: 'success',
 					category: 'color_clash',
 					link: `/room/color-clash/${roomId}`,
-					metadata: { roomId, roomName: name },
+					metadata: { roomId },
 				}
 			);
 
@@ -170,7 +171,7 @@ export const colorClashService = {
 		password?: string
 	) {
 		try {
-			// Get room info
+			// 获取房间信息
 			const [room] = await db
 				.select()
 				.from(colorClashRooms)
@@ -190,7 +191,7 @@ export const colorClashService = {
 				};
 			}
 
-			// Check password
+			// 检查密码
 			if (room.isPrivate && room.password !== password) {
 				return {
 					success: false,
@@ -198,7 +199,7 @@ export const colorClashService = {
 				};
 			}
 
-			// Check if room is full
+			// 检查房间是否已满
 			const playerCount = await db
 				.select({ count: sql<number>`COUNT(*)` })
 				.from(colorClashPlayers)
@@ -211,7 +212,7 @@ export const colorClashService = {
 				};
 			}
 
-			// If room is empty, first player becomes owner
+			// 如果房间没人，第一个加入的玩家成为房主
 			if (playerCount[0] && playerCount[0].count === 0) {
 				await db
 					.update(colorClashRooms)
@@ -222,7 +223,7 @@ export const colorClashService = {
 					.where(eq(colorClashRooms.id, roomId));
 			}
 
-			// Check if player already in room
+			// 检查玩家是否已在房间中
 			const [existingPlayer] = await db
 				.select()
 				.from(colorClashPlayers)
@@ -243,7 +244,7 @@ export const colorClashService = {
 				};
 			}
 
-			// Join room (wait for WebSocket to set isConnected)
+			// 加入房间 (先不设置 isConnected = true，等待 WebSocket 连接)
 			const [player] = await db
 				.insert(colorClashPlayers)
 				.values({
@@ -252,19 +253,35 @@ export const colorClashService = {
 					username: userName,
 					color: generateRandomColor(),
 					score: 0,
-					isConnected: false,
+					isConnected: false, // 等待 WebSocket 连接时设置为 true
 				})
 				.returning();
 
-			const updatedRoom =
-				playerCount[0] && playerCount[0].count === 0
-					? { ...room, ownerId: userId, ownerName: userName }
-					: room;
+			await notificationService.send(
+				userId,
+				'加入房间成功',
+				`您已加入颜色对抗房间 "${room.name}"`,
+				{
+					type: 'success',
+					category: 'color_clash',
+					metadata: { roomId },
+				}
+			);
 
 			return {
 				success: true,
 				data: {
-					room: updatedRoom,
+					room: {
+						...room,
+						ownerId:
+							playerCount[0] && playerCount[0].count === 0
+								? userId
+								: room.ownerId,
+						ownerName:
+							playerCount[0] && playerCount[0].count === 0
+								? userName
+								: room.ownerName,
+					},
 					player,
 				},
 			};
@@ -282,6 +299,7 @@ export const colorClashService = {
 	 */
 	async getRoomDetails(roomId: string) {
 		try {
+			// 获取房间信息
 			const [room] = await db
 				.select()
 				.from(colorClashRooms)
@@ -294,6 +312,7 @@ export const colorClashService = {
 				};
 			}
 
+			// 获取房间玩家
 			const players = await db
 				.select()
 				.from(colorClashPlayers)
@@ -317,7 +336,7 @@ export const colorClashService = {
 	 */
 	async leaveRoom(roomId: string, userId: string) {
 		try {
-			// Delete player
+			// 删除玩家
 			await db
 				.delete(colorClashPlayers)
 				.where(
@@ -338,7 +357,7 @@ export const colorClashService = {
 				}
 			);
 
-			// Check if room is empty, if so delete room
+			// 检查房间是否还有玩家，如果没有则删除房间
 			const playerCount = await db
 				.select({ count: sql<number>`COUNT(*)` })
 				.from(colorClashPlayers)
