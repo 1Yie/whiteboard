@@ -35,6 +35,8 @@ import {
 	AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
+import { type Friend } from '../api/friends-chat';
+
 interface FriendsPopoverProps {
 	className?: string;
 	size?:
@@ -83,7 +85,7 @@ export function FriendsPopover({
 		username: string;
 	} | null>(null);
 	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-	const [friendToDelete, setFriendToDelete] = useState<null>(null);
+	const [friendToDelete, setFriendToDelete] = useState<Friend | null>(null);
 
 	const handleSearch = async () => {
 		if (!searchQuery.trim()) return;
