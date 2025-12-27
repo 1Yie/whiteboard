@@ -15,7 +15,7 @@ export const boardService = {
 					name: boardRooms.name,
 					ownerId: boardRooms.ownerId,
 					isPrivate: boardRooms.isPrivate,
-					password: boardRooms.password,
+					// password: boardRooms.password,
 					createdAt: boardRooms.createdAt,
 					creatorName: users.username,
 				})

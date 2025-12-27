@@ -3,6 +3,9 @@ import { auth } from '../../utils/verify';
 import { friendService } from '../../services/friend';
 
 // 存储用户的 WebSocket 连接
+
+//
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const connections = new Map<string, Set<any>>();
 
 export const friendWsRoute = new Elysia().use(auth).ws('/ws/friends', {
@@ -181,6 +184,7 @@ async function sendRefreshToUser(userId: string) {
 
 		userConnections.forEach((ws) => {
 			try {
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
 				ws.send(data as any);
 			} catch (err) {
 				console.error('Failed to send friend data to connection:', err);

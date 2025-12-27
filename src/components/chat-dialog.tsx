@@ -1,4 +1,11 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+	useState,
+	useEffect,
+	useRef,
+	useMemo,
+	useCallback,
+	useLayoutEffect,
+} from 'react';
 import { useChat } from '@/context/chat-context';
 import { useAuth } from '@/context/auth-context';
 import {
@@ -12,14 +19,17 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Send, Loader2 } from 'lucide-react';
-
 interface ChatDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	friendId: string;
 	friendUsername: string;
+}
+
+interface PrivateMessages {
+	id: string;
+	senderId: string;
 }
 
 export function ChatDialog({
@@ -37,86 +47,192 @@ export function ChatDialog({
 	} = useChat();
 
 	const [messageInput, setMessageInput] = useState('');
-	const [isLoading, setIsLoading] = useState(false);
+	const [isSending, setIsSending] = useState(false);
+
+	const [hasMore, setHasMore] = useState(true);
+	const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+	const [initialLoaded, setInitialLoaded] = useState(false);
+
+	const [requestCount, setRequestCount] = useState(0);
+
+	const scrollContainerRef = useRef<HTMLDivElement>(null);
 	const messagesEndRef = useRef<HTMLDivElement>(null);
+	const topSentinelRef = useRef<HTMLDivElement>(null);
+
+	const isFetchingRef = useRef(false);
+	const beforeLoadScrollHeightRef = useRef(0);
 	const markedAsReadRef = useRef<string | null>(null);
 
-	// DEBUG: Log the entire messages Map
-	useEffect(() => {
-		if (open) {
-			console.log('[ChatDialog] Dialog opened');
-			console.log('[ChatDialog] friendId:', friendId, 'type:', typeof friendId);
-			console.log(
-				'[ChatDialog] Messages Map keys:',
-				Array.from(messages.keys())
-			);
-			console.log('[ChatDialog] Looking up key:', String(friendId));
-			console.log(
-				'[ChatDialog] Found messages:',
-				messages.get(String(friendId))?.length || 0
-			);
-		}
-	}, [open, messages, friendId]);
-
 	const currentMessages = useMemo(() => {
-		const key = String(friendId);
-		const result = messages.get(key) || [];
-		console.log(
-			'[ChatDialog] useMemo - key:',
-			key,
-			'messages count:',
-			result.length
-		);
-		return result;
+		const msgs = messages.get(friendId);
+		return msgs || [];
 	}, [messages, friendId]);
 
-	const scrollToBottom = useCallback(() => {
-		messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-	}, []);
-
 	useEffect(() => {
 		if (open) {
-			console.log(
-				'[ChatDialog] Calling loadPrivateMessages with friendId:',
-				friendId
-			);
-			loadPrivateMessages(friendId);
+			setHasMore(true);
+			setInitialLoaded(false);
+			setIsHistoryLoading(false);
+			isFetchingRef.current = false;
+			beforeLoadScrollHeightRef.current = 0;
+			setRequestCount(0);
 
-			// Only mark as read if not already marked for this open session
+			(
+				loadPrivateMessages as unknown as (
+					friendId: string,
+					offset: number
+				) => Promise<PrivateMessages[]>
+			)(friendId, 0);
+
 			if (markedAsReadRef.current !== friendId) {
 				markFriendAsRead(friendId);
 				markedAsReadRef.current = friendId;
 			}
 		} else {
-			// Reset when closed
 			markedAsReadRef.current = null;
 		}
 	}, [open, friendId, loadPrivateMessages, markFriendAsRead]);
 
 	useEffect(() => {
-		scrollToBottom();
-	}, [currentMessages, scrollToBottom]);
+		if (
+			open &&
+			currentMessages.length > 0 &&
+			!initialLoaded &&
+			!isFetchingRef.current
+		) {
+			const timer = setTimeout(() => {
+				if (scrollContainerRef.current) {
+					scrollContainerRef.current.scrollTop =
+						scrollContainerRef.current.scrollHeight;
+				}
+				setInitialLoaded(true);
+			}, 50);
+			return () => clearTimeout(timer);
+		}
+	}, [open, currentMessages.length, initialLoaded]);
+
+	const loadMoreHistory = useCallback(async () => {
+		if (isFetchingRef.current || !hasMore || !initialLoaded) return;
+
+		const container = scrollContainerRef.current;
+		if (!container) return;
+
+		const currentOffset = currentMessages.length;
+		isFetchingRef.current = true;
+		setIsHistoryLoading(true);
+		beforeLoadScrollHeightRef.current = container.scrollHeight;
+
+		try {
+			const result = await loadPrivateMessages(friendId, currentOffset);
+
+			const newMsgs = Array.isArray(result) ? result : [];
+
+			if (newMsgs.length === 0) {
+				setHasMore(false);
+				isFetchingRef.current = false;
+			} else {
+				setRequestCount((prev) => prev + 1);
+			}
+		} catch (error) {
+			console.error('加载失败:', error);
+			isFetchingRef.current = false;
+		} finally {
+			setIsHistoryLoading(false);
+		}
+	}, [
+		hasMore,
+		initialLoaded,
+		currentMessages.length,
+		friendId,
+		loadPrivateMessages,
+	]);
+
+	useEffect(() => {
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries[0].isIntersecting) {
+					console.log('[ChatDialog] Sentinel 进入视口');
+					loadMoreHistory();
+				}
+			},
+			{ threshold: 0.1 }
+		);
+
+		if (topSentinelRef.current) {
+			observer.observe(topSentinelRef.current);
+		}
+
+		return () => observer.disconnect();
+	}, [loadMoreHistory]);
+
+	useLayoutEffect(() => {
+		if (beforeLoadScrollHeightRef.current > 0 && scrollContainerRef.current) {
+			const container = scrollContainerRef.current;
+			const newScrollHeight = container.scrollHeight;
+			const oldScrollHeight = beforeLoadScrollHeightRef.current;
+			const addedHeight = newScrollHeight - oldScrollHeight;
+
+			// 只有当高度确实增加了，才调整位置
+			if (addedHeight > 0) {
+				container.scrollTop = addedHeight;
+				console.log(`[ChatDialog] 位置修正: +${addedHeight}px`);
+			}
+
+			beforeLoadScrollHeightRef.current = 0;
+
+			// 延时解锁，防止 observer 瞬间再次触发
+			setTimeout(() => {
+				isFetchingRef.current = false;
+			}, 100);
+		}
+	}, [currentMessages.length, requestCount]);
+
+	useEffect(() => {
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (
+					entries[0].isIntersecting &&
+					hasMore &&
+					initialLoaded &&
+					!isFetchingRef.current
+				) {
+					loadMoreHistory();
+				}
+			},
+			{ threshold: 0.1 }
+		);
+
+		if (topSentinelRef.current) {
+			observer.observe(topSentinelRef.current);
+		}
+
+		return () => observer.disconnect();
+	}, [
+		hasMore,
+		initialLoaded,
+		currentMessages.length,
+		requestCount,
+		loadMoreHistory,
+	]);
 
 	const handleSendMessage = async () => {
 		if (!messageInput.trim()) return;
-
-		// 调试：打印ID信息
-		console.log('发送消息调试:', {
-			userId: user?.id,
-			userIdType: typeof user?.id,
-			friendId,
-			friendIdType: typeof friendId,
-			areEqual: friendId === user?.id?.toString(),
-		});
-
-		setIsLoading(true);
+		setIsSending(true);
 		try {
 			await sendPrivateMessage(friendId, messageInput);
 			setMessageInput('');
+			setTimeout(() => {
+				if (scrollContainerRef.current) {
+					scrollContainerRef.current.scrollTo({
+						top: scrollContainerRef.current.scrollHeight,
+						behavior: 'smooth',
+					});
+				}
+			}, 100);
 		} catch (error) {
 			console.error('Failed to send message:', error);
 		} finally {
-			setIsLoading(false);
+			setIsSending(false);
 		}
 	};
 
@@ -135,7 +251,7 @@ export function ChatDialog({
 						<div className="flex items-center gap-3">
 							<Avatar>
 								<AvatarFallback>
-									{friendUsername[0].toUpperCase()}
+									{friendUsername?.[0]?.toUpperCase() || '?'}
 								</AvatarFallback>
 							</Avatar>
 							<DialogTitle>{friendUsername}</DialogTitle>
@@ -144,10 +260,37 @@ export function ChatDialog({
 				</DialogHeader>
 
 				<DialogPanel className="p-0">
-					<ScrollArea className="h-[400px] bg-slate-100/50 px-6 py-4 dark:bg-slate-950/50">
-						<div className="space-y-4">
+					<div
+						ref={scrollContainerRef}
+						className="scrollbar-thin h-[400px] overflow-y-auto bg-slate-100/50 px-6 py-4 dark:bg-slate-950/50 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 dark:hover:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-track]:bg-transparent"
+					>
+						<div className="min-h-full space-y-4">
+							<div className="flex w-full flex-col items-center justify-start">
+								{/* 隐形触发点，高度设为 1px 确保能被检测到 */}
+								<div
+									ref={topSentinelRef}
+									className="h-px w-full opacity-0"
+								></div>
+
+								{/* Loading 状态 */}
+								{isHistoryLoading && (
+									<div className="flex w-full justify-center py-2">
+										<Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
+									</div>
+								)}
+
+								{/* 暂无更多消息提示 */}
+								{!hasMore && currentMessages.length > 0 && (
+									<div className="w-full py-4 text-center">
+										<span className="text-muted-foreground/50 rounded-full bg-slate-100/50 px-3 py-1 text-xs select-none dark:bg-slate-900/50">
+											- 消息已经到顶啦 -
+										</span>
+									</div>
+								)}
+							</div>
+
 							{currentMessages.length === 0 ? (
-								<div className="text-muted-foreground flex h-full items-center justify-center">
+								<div className="text-muted-foreground flex h-full items-center justify-center pt-20">
 									暂无消息，开始聊天吧！
 								</div>
 							) : (
@@ -184,7 +327,7 @@ export function ChatDialog({
 							)}
 							<div ref={messagesEndRef} />
 						</div>
-					</ScrollArea>
+					</div>
 				</DialogPanel>
 
 				<DialogFooter variant="default" className="bg-transparent px-6 py-4">
@@ -194,14 +337,14 @@ export function ChatDialog({
 							value={messageInput}
 							onChange={(e) => setMessageInput(e.target.value)}
 							onKeyPress={handleKeyPress}
-							disabled={isLoading}
+							disabled={isSending}
 							className="flex-1"
 						/>
 						<Button
 							onClick={handleSendMessage}
-							disabled={!messageInput.trim() || isLoading}
+							disabled={!messageInput.trim() || isSending}
 						>
-							{isLoading ? (
+							{isSending ? (
 								<Loader2 className="h-4 w-4 animate-spin" />
 							) : (
 								<Send className="h-4 w-4" />

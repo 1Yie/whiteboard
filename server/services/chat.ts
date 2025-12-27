@@ -11,6 +11,7 @@ export const chatService = {
 	/**
 	 * Register a user's WebSocket connection for chat
 	 */
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	registerConnection: (userId: string, ws: any) => {
 		console.log(`Registering connection for user ${userId}`);
 		if (!chatConnections.has(userId)) {
@@ -25,6 +26,7 @@ export const chatService = {
 	/**
 	 * Remove a user's WebSocket connection for chat
 	 */
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	removeConnection: (userId: string, ws?: any) => {
 		const connections = chatConnections.get(userId);
 		if (connections && ws) {

@@ -2,7 +2,6 @@ import { useState, useMemo } from 'react';
 import { useFriends } from '@/context/friend-context';
 import { useAuth } from '@/context/auth-context';
 import { useChat } from '@/context/chat-context';
-import { useNotifications } from '@/context/notification-context';
 import {
 	Popover,
 	PopoverContent,
@@ -10,7 +9,6 @@ import {
 } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -71,7 +69,6 @@ export function FriendsPopover({
 
 		refreshFriendRequests,
 	} = useFriends();
-	const { unreadCount: notificationUnreadCount } = useNotifications();
 	const { unreadCounts } = useChat();
 
 	const [searchQuery, setSearchQuery] = useState('');
@@ -136,8 +133,7 @@ export function FriendsPopover({
 		return total;
 	}, [unreadCounts]);
 
-	const totalUnreadCount =
-		notificationUnreadCount + friendRequests.length + totalChatUnreadCount;
+	const totalUnreadCount = friendRequests.length + totalChatUnreadCount;
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
@@ -190,8 +186,8 @@ export function FriendsPopover({
 					</div>
 				</div>
 				<ScrollArea className="h-[400px]">
-					<div className="space-y-4">
-						<div className="px-0 py-2">
+					<div className="flex h-full flex-col space-y-4">
+						<div className="flex-shrink-0 px-0 py-2">
 							{/* Search results container removed from here but results logic kept below */}
 
 							<div className="mt-2 flex max-h-32 min-h-[60px] flex-col overflow-y-auto rounded-md border border-dashed p-2">
@@ -253,17 +249,21 @@ export function FriendsPopover({
 
 						{/* 好友请求 */}
 						{friendRequests.length > 0 && (
-							<Card>
-								<CardHeader className="pb-3">
-									<CardTitle className="text-sm">
-										好友请求 ({friendRequests.length})
-									</CardTitle>
-								</CardHeader>
-								<CardContent className="space-y-2 pt-0">
+							<div className="shrink-0 rounded-2xl border px-2 py-4 shadow-sm">
+								<div className="flex items-center gap-2 px-1 pb-2">
+									<h4 className="text-sm font-semibold">好友请求</h4>
+									<Badge
+										variant="secondary"
+										className="h-5 px-1.5 text-xs font-normal"
+									>
+										{friendRequests.length}
+									</Badge>
+								</div>
+								<div className="space-y-1 px-1">
 									{friendRequests.map((request) => (
 										<div
 											key={request.id}
-											className="flex items-center justify-between rounded border p-2"
+											className="flex items-center justify-between p-2"
 										>
 											<div className="flex items-center gap-2">
 												<Avatar className="h-6 w-6">
@@ -303,12 +303,12 @@ export function FriendsPopover({
 											</div>
 										</div>
 									))}
-								</CardContent>
-							</Card>
+								</div>
+							</div>
 						)}
 
 						{/* 好友列表 */}
-						<div className="space-y-2">
+						<div className="min-h-0 flex-1 space-y-2">
 							<div className="flex items-center gap-2 px-1">
 								<h4 className="text-sm font-semibold">我的好友</h4>
 								<Badge
@@ -320,9 +320,17 @@ export function FriendsPopover({
 							</div>
 							<div className="px-1">
 								{friends.length === 0 ? (
-									<p className="text-muted-foreground text-sm">暂无好友</p>
+									<div className="flex flex-col items-center justify-center py-8 text-center">
+										<div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
+											<Users className="h-6 w-6 text-gray-400" />
+										</div>
+										<p className="text-muted-foreground text-sm">暂无好友</p>
+										<p className="text-muted-foreground mt-1 text-xs">
+											搜索用户添加好友吧
+										</p>
+									</div>
 								) : (
-									<div className="max-h-40 space-y-1 overflow-y-auto">
+									<div className="flex-1 space-y-1 overflow-y-auto">
 										{friends.map((friend) => (
 											<div
 												key={friend.id}

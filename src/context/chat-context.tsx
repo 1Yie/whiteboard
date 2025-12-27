@@ -25,7 +25,7 @@ interface ChatContextType {
 	setActiveChat: (chatId: string | null) => void;
 	sendPrivateMessage: (receiverId: string, content: string) => Promise<void>;
 	sendGroupMessage: (roomId: string, content: string) => Promise<void>;
-	loadPrivateMessages: (userId: string) => Promise<void>;
+	loadPrivateMessages: (userId: string, offset?: number) => Promise<Message[]>;
 	loadGroupMessages: (roomId: string) => Promise<void>;
 	createChatRoom: (name: string, isPrivate?: boolean) => Promise<void>;
 	joinChatRoom: (roomId: string) => Promise<void>;
@@ -272,49 +272,75 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 		}
 	};
 
-	const loadPrivateMessages = useCallback(async (userId: string) => {
-		console.log(
-			'[ChatContext] loadPrivateMessages called with userId:',
-			userId
-		);
-		setIsLoading(true);
-		try {
-			const response = await chatApi.getPrivateMessages(userId);
+	const loadPrivateMessages = useCallback(
+		async (userId: string, offset = 0) => {
 			console.log(
-				'[ChatContext] API response:',
-				JSON.stringify(response, null, 2).slice(0, 500)
+				'[ChatContext] loadPrivateMessages called with userId:',
+				userId,
+				'offset:',
+				offset
 			);
-
-			// Handle the response - check if we have a successful response with messages
-			if (
-				response.data &&
-				'success' in response.data &&
-				response.data.success &&
-				'messages' in response.data &&
-				Array.isArray(response.data.messages)
-			) {
-				const responseMessages = response.data.messages;
+			setIsLoading(true);
+			try {
+				const response = await chatApi.getPrivateMessages(userId, 50, offset);
 				console.log(
-					'[ChatContext] Loading',
-					responseMessages.length,
-					'messages for chat',
-					userId
+					'[ChatContext] API response:',
+					JSON.stringify(response, null, 2).slice(0, 500)
 				);
-				setMessages((prev) => {
-					const newMessages = new Map(prev);
-					// Reverse because API returns newest first
-					newMessages.set(userId, [...responseMessages].reverse());
-					return newMessages;
-				});
-			} else {
-				console.error('[ChatContext] Invalid response:', response);
+
+				// Handle the response - check if we have a successful response with messages
+				if (
+					response.data &&
+					'success' in response.data &&
+					response.data.success &&
+					'messages' in response.data &&
+					Array.isArray(response.data.messages)
+				) {
+					const responseMessages = response.data.messages;
+					console.log(
+						'[ChatContext] Loading',
+						responseMessages.length,
+						'messages for chat',
+						userId,
+						'offset:',
+						offset
+					);
+					setMessages((prev) => {
+						const newMessages = new Map(prev);
+						const existingMessages = newMessages.get(userId) || [];
+
+						if (offset === 0) {
+							// First load - replace all messages
+							// Reverse because API returns newest first
+							newMessages.set(userId, [...responseMessages].reverse());
+						} else {
+							// Load more - prepend older messages
+							// Reverse the new messages and add them to the beginning
+							newMessages.set(
+								userId,
+								[...responseMessages].reverse().concat(existingMessages)
+							);
+						}
+						return newMessages;
+					});
+
+					// ✅ 返回消息数组
+					return responseMessages;
+				} else {
+					console.error('[ChatContext] Invalid response:', response);
+					// ✅ 返回空数组
+					return [];
+				}
+			} catch (error) {
+				console.error('[ChatContext] Failed to load private messages:', error);
+				// ✅ 返回空数组
+				return [];
+			} finally {
+				setIsLoading(false);
 			}
-		} catch (error) {
-			console.error('[ChatContext] Failed to load private messages:', error);
-		} finally {
-			setIsLoading(false);
-		}
-	}, []);
+		},
+		[]
+	);
 
 	const loadGroupMessages = async (roomId: string) => {
 		setIsLoading(true);
