@@ -1,6 +1,6 @@
 import type { BoardRoom } from '../../api/board';
 import type { User } from '../../api/auth';
-import { House, Pen, PenLine, FilePenLine } from 'lucide-react';
+import { House, Pen, PenLine, FilePenLine, SquarePen } from 'lucide-react';
 
 interface BoardStatsProps {
 	user: User | null;
@@ -15,8 +15,8 @@ interface BoardStatsProps {
 
 export function BoardStats({ user, rooms, userStats }: BoardStatsProps) {
 	return (
-		<div className="mb-8 rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800">
-			<div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+		<div className="mb-8 rounded-xl border border-zinc-200 bg-white/60 p-6 dark:border-zinc-700 dark:bg-zinc-800">
+			<div className="grid grid-cols-3 gap-8 md:grid-cols-5">
 				<div className="text-center">
 					<House className="mb-0.5 inline h-6 w-6 text-red-400" />
 					<div className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
@@ -45,6 +45,15 @@ export function BoardStats({ user, rooms, userStats }: BoardStatsProps) {
 					</div>
 					<div className="text-sm text-gray-600 dark:text-gray-400">
 						总共笔画
+					</div>
+				</div>
+				<div className="text-center">
+					<SquarePen className="mb-0.5 inline h-6 w-6 text-green-400" />
+					<div className="text-2xl font-bold text-zinc-600 dark:text-zinc-400">
+						{userStats.todayPixels.toLocaleString()}
+					</div>
+					<div className="text-sm text-gray-600 dark:text-gray-400">
+						今日像素
 					</div>
 				</div>
 				<div className="text-center">

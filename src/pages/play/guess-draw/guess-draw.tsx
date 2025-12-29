@@ -106,6 +106,7 @@ import {
 	Send,
 	Gamepad2,
 	Clock,
+	HandFist,
 } from 'lucide-react';
 
 export function GuessDrawPage() {
@@ -615,7 +616,7 @@ export function GuessDrawPage() {
 							<span>{gameState.players.length}</span>
 						</div>
 						<div className="flex items-center gap-1 rounded bg-gray-100 px-2 py-1 text-sm text-gray-600">
-							<Trophy className="h-3 w-3" />
+							<HandFist className="h-3 w-3" />
 							<span>
 								{gameState.currentRound}/{gameState.totalRounds}
 							</span>
@@ -709,7 +710,9 @@ export function GuessDrawPage() {
 					{/* 状态面板 */}
 					<div className="flex flex-none flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
 						<div className="border-b border-gray-100 bg-gray-50/50 px-4 py-3">
-							<h3 className="text-sm font-semibold text-gray-700">状态</h3>
+							<h3 className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+								<Clock className="h-4 w-4" /> 状态
+							</h3>
 						</div>
 						<div className="p-4">
 							{!gameState.isActive ? (
@@ -782,7 +785,9 @@ export function GuessDrawPage() {
 					{/* 竖向玩家列表 */}
 					<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
 						<div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/50 px-4 py-3">
-							<h3 className="text-sm font-semibold text-gray-700">排行榜</h3>
+							<h3 className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+								<Trophy className="h-4 w-4" /> 排行榜
+							</h3>
 						</div>
 						<div className="flex-1 space-y-1 overflow-y-auto p-2">
 							{gameState.players

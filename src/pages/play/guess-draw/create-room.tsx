@@ -115,6 +115,11 @@ export function CreateGuessDrawRoom() {
 									className="w-full"
 								/>
 							</div>
+						</div>
+
+						<div className="h-px w-full bg-gray-100" />
+
+						<div className="space-y-3">
 							<div className="flex items-center justify-between">
 								<Label
 									htmlFor="totalRounds"
@@ -211,6 +216,8 @@ export function CreateGuessDrawRoom() {
 								</span>
 							</div>
 						</div>
+
+						<div className="h-px w-full bg-gray-100" />
 
 						{/* 私密房间设置 */}
 						<div className="space-y-4">

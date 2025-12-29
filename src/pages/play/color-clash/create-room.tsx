@@ -144,6 +144,8 @@ export function CreateColorClashRoom() {
 							/>
 						</div>
 
+						<div className="h-px w-full bg-gray-100" />
+
 						{/* 玩家数量 */}
 						<div className="space-y-3">
 							<div className="flex items-center justify-between">
@@ -171,8 +173,10 @@ export function CreateColorClashRoom() {
 							/>
 						</div>
 
+						<div className="h-px w-full bg-gray-100" />
+
 						{/* 游戏时长 */}
-						<div className="space-y-2">
+						<div className="space-y-3">
 							<div className="flex items-center justify-between">
 								<Label
 									htmlFor="gameTime"
@@ -199,8 +203,10 @@ export function CreateColorClashRoom() {
 							/>
 						</div>
 
+						<div className="h-px w-full bg-gray-100" />
+
 						{/* 画布尺寸 */}
-						<div className="space-y-2">
+						<div className="space-y-3">
 							<div className="flex items-center justify-between">
 								<Label className="flex items-center gap-2 text-base font-semibold text-gray-800">
 									<Gamepad2 className="h-4 w-4 text-gray-500" />
@@ -255,8 +261,10 @@ export function CreateColorClashRoom() {
 							</div>
 						</div>
 
+						<div className="h-px w-full bg-gray-100" />
+
 						{/* 私密房间设置 */}
-						<div className="space-y-4">
+						<div className="space-y-3">
 							<div className="flex items-center justify-between">
 								<Label
 									htmlFor="isPrivate"
